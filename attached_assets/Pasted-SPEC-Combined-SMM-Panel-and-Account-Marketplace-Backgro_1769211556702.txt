@@ -1,0 +1,254 @@
+SPEC-Combined-SMM-Panel-and-Account-Marketplace
+
+Background
+
+Modern commercial SMM platforms commonly provide two monetization models within a single system:
+	1.	API-based SMM services (followers, likes, views) resold from upstream providers such as JustAnotherPanel (JAP).
+	2.	Digital account marketplace services, where social media accounts are sold from managed inventory.
+
+This specification defines a unified backend architecture that supports both models while keeping them logically isolated, scalable, and secure.
+
+⸻
+
+Requirements
+
+Must Have
+	•	Multi-provider SMM API integration (JAP + others)
+	•	Wallet-based balance system (shared across services)
+	•	Automated SMM order placement & tracking
+	•	Account inventory buying & selling
+	•	Secure encrypted credential storage
+	•	Partial, canceled & failed order refunds
+	•	Cron/worker-based async processing
+
+Should Have
+	•	Provider failover & routing
+	•	Account attribute filtering (country, age, followers)
+	•	Warranty & replacement for accounts
+	•	Service & inventory caching
+
+Could Have
+	•	Auto provider switching
+	•	Supplier API integrations
+	•	Advanced analytics & fraud detection
+
+Won’t Have (MVP)
+	•	Running proprietary engagement bots
+	•	P2P account selling
+
+⸻
+
+Method
+
+High-Level Architecture
+
+The system is split into two service domains sharing a common wallet, user, and payment infrastructure:
+	•	SMM Order Domain – API-resold services
+	•	Account Marketplace Domain – Inventory-based digital goods
+
+⸻
+
+Component Diagram (PlantUML)
+
+@startuml
+User -> API
+API -> WalletService
+API -> SMMOrderService
+API -> AccountOrderService
+SMMOrderService -> ProviderRouter
+ProviderRouter -> ProviderAdapter
+ProviderAdapter -> ExternalSMMAPI
+AccountOrderService -> InventoryService
+InventoryService -> Vault
+SMMOrderService -> Database
+AccountOrderService -> Database
+Worker -> ProviderAdapter
+Worker -> Database
+@enduml
+
+
+⸻
+
+Shared Core Services
+
+Wallet Service
+	•	Manages user balance
+	•	Atomic debit/credit operations
+	•	Used by both domains
+
+Provider Adapter Interface (SMM)
+
+interface ProviderAdapter {
+  fetchServices()
+  placeOrder(service, link, quantity)
+  getOrderStatus(provider_order_id)
+  getBalance()
+}
+
+
+⸻
+
+SMM Services Domain
+
+Order Lifecycle Algorithm
+	1.	User submits SMM order
+	2.	Validate service limits
+	3.	Select provider
+	4.	Deduct wallet balance
+	5.	Place order via provider API
+	6.	Persist provider order ID
+	7.	Sync order status via worker
+	8.	Handle completion, partial, or cancellation
+
+Status Normalization
+	•	PENDING
+	•	IN_PROGRESS
+	•	COMPLETED
+	•	PARTIAL
+	•	CANCELED
+	•	FAILED
+
+Partial Refund Logic
+
+refund = price * (remains / quantity)
+credit wallet
+
+
+⸻
+
+Account Marketplace Domain
+
+Account Lifecycle
+	1.	Supplier provides accounts
+	2.	Admin uploads inventory
+	3.	Credentials encrypted & stored
+	4.	User purchases account
+	5.	Account delivered instantly
+	6.	Warranty window applies
+
+Account Purchase Algorithm
+
+account = getAvailableAccount(category)
+assert user.balance >= price
+
+deduct balance
+mark account SOLD
+deliver decrypted credentials
+
+Warranty & Replacement
+	•	Warranty window (e.g., 24h)
+	•	Replace with equivalent account
+	•	Mark original as REPLACED
+
+⸻
+
+Database Schema
+
+users
+
+id (PK)
+balance
+total_spent
+created_at
+
+providers
+
+id (PK)
+name
+api_url
+api_key
+is_active
+
+services (SMM)
+
+id (PK)
+provider_id
+provider_service_id
+name
+category
+rate
+min
+max
+refill_supported
+
+orders (SMM)
+
+id (PK)
+user_id
+service_id
+provider_id
+provider_order_id
+quantity
+price
+status
+remains
+created_at
+updated_at
+
+account_categories
+
+id (PK)
+platform
+name
+
+accounts
+
+id (PK)
+category_id
+username
+password_encrypted
+email
+email_password_encrypted
+country
+followers
+status
+warranty_expires_at
+
+account_orders
+
+id (PK)
+user_id
+account_id
+price
+status
+created_at
+
+
+⸻
+
+Security
+	•	AES-256 encryption for credentials
+	•	One-time credential reveal
+	•	Provider API key isolation
+	•	Rate limiting & validation
+	•	Full audit logging
+
+⸻
+
+Implementation
+	1.	Core user & wallet services
+	2.	Provider adapter framework
+	3.	JAP provider integration
+	4.	SMM order lifecycle
+	5.	Account inventory & encryption
+	6.	Unified frontend catalog
+	7.	Workers & cron jobs
+
+⸻
+
+Milestones
+	1.	Wallet & database ready
+	2.	JAP orders working end-to-end
+	3.	Account sales live
+	4.	Refund & replacement tested
+	5.	MVP production launch
+
+⸻
+
+Gathering Results
+	•	Order success rate
+	•	Account replacement rate
+	•	Provider reliability score
+	•	Revenue per domain
+
+⸻
