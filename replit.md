@@ -1,0 +1,125 @@
+# SMM Panel & Account Marketplace
+
+## Overview
+A comprehensive Social Media Marketing (SMM) panel and digital account marketplace platform. Users can purchase SMM services (followers, likes, views) across multiple platforms and buy premium social media accounts.
+
+## Recent Changes
+- **January 2026**: Initial MVP implementation
+  - Full authentication with Replit Auth
+  - Wallet-based balance system with transactions
+  - SMM services catalog (21 services across 6 platforms)
+  - Account marketplace (12 sample accounts)
+  - Order tracking for both service orders and account purchases
+  - Responsive design with dark/light theme support
+
+## Architecture
+
+### Technology Stack
+- **Frontend**: React 18, TypeScript, Tailwind CSS, Shadcn UI
+- **Backend**: Express.js, Node.js
+- **Database**: PostgreSQL with Drizzle ORM
+- **Authentication**: Replit Auth (OIDC)
+- **Routing**: Wouter
+- **State Management**: TanStack Query
+
+### Project Structure
+```
+├── client/                 # Frontend React application
+│   ├── src/
+│   │   ├── components/     # Reusable UI components
+│   │   ├── hooks/          # Custom React hooks
+│   │   ├── lib/            # Utilities and helpers
+│   │   └── pages/          # Page components
+├── server/                 # Backend Express server
+│   ├── db.ts              # Database connection
+│   ├── routes.ts          # API route handlers
+│   ├── storage.ts         # Data access layer
+│   ├── seed.ts            # Database seeding
+│   └── replit_integrations/auth/  # Replit Auth integration
+├── shared/                 # Shared types and schemas
+│   ├── schema.ts          # Drizzle ORM schemas
+│   └── models/            # Auth models
+```
+
+### Database Schema
+- **users**: User profiles (from Replit Auth)
+- **sessions**: Session storage
+- **wallets**: User balance tracking
+- **wallet_transactions**: Transaction history
+- **providers**: SMM API providers
+- **services**: SMM services catalog
+- **orders**: SMM service orders
+- **account_categories**: Account type categories
+- **accounts**: Account inventory
+- **account_orders**: Account purchases
+
+## API Endpoints
+
+### Authentication
+- `GET /api/login` - Start login flow
+- `GET /api/logout` - Logout user
+- `GET /api/auth/user` - Get current user
+
+### Wallet
+- `GET /api/wallet` - Get user wallet
+- `GET /api/wallet/transactions` - Get transaction history
+- `POST /api/wallet/add-funds` - Add funds (demo)
+
+### Services
+- `GET /api/services` - List all SMM services
+- `POST /api/orders` - Create SMM order
+- `GET /api/orders` - Get user's orders
+
+### Accounts
+- `GET /api/account-categories` - List categories
+- `GET /api/accounts` - List available accounts
+- `POST /api/account-orders` - Purchase account
+- `GET /api/account-orders` - Get user's account orders
+
+### Dashboard
+- `GET /api/dashboard/stats` - Get dashboard statistics
+
+## Key Features
+
+### SMM Services
+- Instagram: Followers, Likes, Views, Comments, Story Views
+- TikTok: Followers, Likes, Views, Shares
+- YouTube: Subscribers, Views, Likes, Watch Hours
+- Twitter/X: Followers, Likes, Retweets
+- Facebook: Page Likes, Post Likes, Followers
+- Telegram: Channel Members, Post Views
+
+### Account Marketplace
+- Premium aged accounts with history
+- Follower/following/post stats
+- Warranty protection (24-72 hours)
+- One-time credential reveal
+
+### Wallet System
+- Deposit funds (demo payment)
+- Automatic deduction for purchases
+- Full transaction history
+- Balance tracking
+
+## Development
+
+### Running the Project
+```bash
+npm run dev
+```
+
+### Database Commands
+```bash
+npm run db:push    # Push schema changes
+npm run db:studio  # Open Drizzle Studio
+```
+
+### Environment Variables
+- `DATABASE_URL` - PostgreSQL connection string
+- `SESSION_SECRET` - Session encryption key
+- `ISSUER_URL` - OIDC provider URL (Replit)
+
+## User Preferences
+- Default theme: Dark mode
+- Font: Inter (sans-serif)
+- Primary color: Purple (252, 100%, 67%)

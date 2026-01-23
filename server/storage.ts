@@ -1,38 +1,274 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  wallets,
+  walletTransactions,
+  providers,
+  services,
+  orders,
+  accountCategories,
+  accounts,
+  accountOrders,
+  type Wallet,
+  type InsertWallet,
+  type WalletTransaction,
+  type InsertWalletTransaction,
+  type Provider,
+  type InsertProvider,
+  type Service,
+  type InsertService,
+  type Order,
+  type InsertOrder,
+  type AccountCategory,
+  type InsertAccountCategory,
+  type Account,
+  type InsertAccount,
+  type AccountOrder,
+  type InsertAccountOrder,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Wallet operations
+  getWallet(userId: string): Promise<Wallet | undefined>;
+  getOrCreateWallet(userId: string): Promise<Wallet>;
+  updateWalletBalance(userId: string, amount: string, type: "add" | "subtract"): Promise<Wallet>;
+  getWalletTransactions(userId: string): Promise<WalletTransaction[]>;
+  createWalletTransaction(transaction: InsertWalletTransaction): Promise<WalletTransaction>;
+
+  // Provider operations
+  getProviders(): Promise<Provider[]>;
+  getProvider(id: string): Promise<Provider | undefined>;
+  createProvider(provider: InsertProvider): Promise<Provider>;
+
+  // Service operations
+  getServices(): Promise<Service[]>;
+  getService(id: string): Promise<Service | undefined>;
+  createService(service: InsertService): Promise<Service>;
+
+  // SMM Order operations
+  getOrders(userId: string): Promise<Order[]>;
+  getOrder(id: string): Promise<Order | undefined>;
+  createOrder(order: InsertOrder): Promise<Order>;
+  updateOrderStatus(id: string, status: string, remains?: number): Promise<Order | undefined>;
+
+  // Account Category operations
+  getAccountCategories(): Promise<AccountCategory[]>;
+  getAccountCategory(id: string): Promise<AccountCategory | undefined>;
+  createAccountCategory(category: InsertAccountCategory): Promise<AccountCategory>;
+
+  // Account operations
+  getAccounts(): Promise<Account[]>;
+  getAvailableAccounts(): Promise<Account[]>;
+  getAccount(id: string): Promise<Account | undefined>;
+  createAccount(account: InsertAccount): Promise<Account>;
+  updateAccountStatus(id: string, status: string): Promise<Account | undefined>;
+
+  // Account Order operations
+  getAccountOrders(userId: string): Promise<AccountOrder[]>;
+  getAccountOrder(id: string): Promise<AccountOrder | undefined>;
+  createAccountOrder(order: InsertAccountOrder): Promise<AccountOrder>;
+  updateAccountOrderStatus(id: string, status: string): Promise<AccountOrder | undefined>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  // Wallet operations
+  async getWallet(userId: string): Promise<Wallet | undefined> {
+    const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
+    return wallet;
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getOrCreateWallet(userId: string): Promise<Wallet> {
+    let wallet = await this.getWallet(userId);
+    if (!wallet) {
+      const [newWallet] = await db
+        .insert(wallets)
+        .values({ userId, balance: "0.00", totalSpent: "0.00", totalDeposited: "0.00" })
+        .returning();
+      wallet = newWallet;
+    }
+    return wallet;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async updateWalletBalance(userId: string, amount: string, type: "add" | "subtract"): Promise<Wallet> {
+    const wallet = await this.getOrCreateWallet(userId);
+    const currentBalance = parseFloat(wallet.balance);
+    const changeAmount = parseFloat(amount);
+    
+    let newBalance: number;
+    let newTotalSpent = parseFloat(wallet.totalSpent);
+    let newTotalDeposited = parseFloat(wallet.totalDeposited);
+
+    if (type === "add") {
+      newBalance = currentBalance + changeAmount;
+      newTotalDeposited = newTotalDeposited + changeAmount;
+    } else {
+      newBalance = currentBalance - changeAmount;
+      newTotalSpent = newTotalSpent + changeAmount;
+    }
+
+    const [updated] = await db
+      .update(wallets)
+      .set({
+        balance: newBalance.toFixed(2),
+        totalSpent: newTotalSpent.toFixed(2),
+        totalDeposited: newTotalDeposited.toFixed(2),
+        updatedAt: new Date(),
+      })
+      .where(eq(wallets.id, wallet.id))
+      .returning();
+
+    return updated;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async getWalletTransactions(userId: string): Promise<WalletTransaction[]> {
+    const wallet = await this.getWallet(userId);
+    if (!wallet) return [];
+    
+    return db
+      .select()
+      .from(walletTransactions)
+      .where(eq(walletTransactions.walletId, wallet.id))
+      .orderBy(desc(walletTransactions.createdAt));
+  }
+
+  async createWalletTransaction(transaction: InsertWalletTransaction): Promise<WalletTransaction> {
+    const [created] = await db.insert(walletTransactions).values(transaction).returning();
+    return created;
+  }
+
+  // Provider operations
+  async getProviders(): Promise<Provider[]> {
+    return db.select().from(providers).where(eq(providers.isActive, true));
+  }
+
+  async getProvider(id: string): Promise<Provider | undefined> {
+    const [provider] = await db.select().from(providers).where(eq(providers.id, id));
+    return provider;
+  }
+
+  async createProvider(provider: InsertProvider): Promise<Provider> {
+    const [created] = await db.insert(providers).values(provider).returning();
+    return created;
+  }
+
+  // Service operations
+  async getServices(): Promise<Service[]> {
+    return db.select().from(services).where(eq(services.isActive, true));
+  }
+
+  async getService(id: string): Promise<Service | undefined> {
+    const [service] = await db.select().from(services).where(eq(services.id, id));
+    return service;
+  }
+
+  async createService(service: InsertService): Promise<Service> {
+    const [created] = await db.insert(services).values(service).returning();
+    return created;
+  }
+
+  // SMM Order operations
+  async getOrders(userId: string): Promise<Order[]> {
+    return db
+      .select()
+      .from(orders)
+      .where(eq(orders.userId, userId))
+      .orderBy(desc(orders.createdAt));
+  }
+
+  async getOrder(id: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order;
+  }
+
+  async createOrder(order: InsertOrder): Promise<Order> {
+    const [created] = await db.insert(orders).values(order).returning();
+    return created;
+  }
+
+  async updateOrderStatus(id: string, status: string, remains?: number): Promise<Order | undefined> {
+    const updates: Partial<Order> = { status: status as any, updatedAt: new Date() };
+    if (remains !== undefined) {
+      updates.remains = remains;
+    }
+    
+    const [updated] = await db
+      .update(orders)
+      .set(updates)
+      .where(eq(orders.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Account Category operations
+  async getAccountCategories(): Promise<AccountCategory[]> {
+    return db.select().from(accountCategories).where(eq(accountCategories.isActive, true));
+  }
+
+  async getAccountCategory(id: string): Promise<AccountCategory | undefined> {
+    const [category] = await db.select().from(accountCategories).where(eq(accountCategories.id, id));
+    return category;
+  }
+
+  async createAccountCategory(category: InsertAccountCategory): Promise<AccountCategory> {
+    const [created] = await db.insert(accountCategories).values(category).returning();
+    return created;
+  }
+
+  // Account operations
+  async getAccounts(): Promise<Account[]> {
+    return db.select().from(accounts);
+  }
+
+  async getAvailableAccounts(): Promise<Account[]> {
+    return db.select().from(accounts).where(eq(accounts.status, "available"));
+  }
+
+  async getAccount(id: string): Promise<Account | undefined> {
+    const [account] = await db.select().from(accounts).where(eq(accounts.id, id));
+    return account;
+  }
+
+  async createAccount(account: InsertAccount): Promise<Account> {
+    const [created] = await db.insert(accounts).values(account).returning();
+    return created;
+  }
+
+  async updateAccountStatus(id: string, status: string): Promise<Account | undefined> {
+    const [updated] = await db
+      .update(accounts)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(accounts.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Account Order operations
+  async getAccountOrders(userId: string): Promise<AccountOrder[]> {
+    return db
+      .select()
+      .from(accountOrders)
+      .where(eq(accountOrders.userId, userId))
+      .orderBy(desc(accountOrders.createdAt));
+  }
+
+  async getAccountOrder(id: string): Promise<AccountOrder | undefined> {
+    const [order] = await db.select().from(accountOrders).where(eq(accountOrders.id, id));
+    return order;
+  }
+
+  async createAccountOrder(order: InsertAccountOrder): Promise<AccountOrder> {
+    const [created] = await db.insert(accountOrders).values(order).returning();
+    return created;
+  }
+
+  async updateAccountOrderStatus(id: string, status: string): Promise<AccountOrder | undefined> {
+    const [updated] = await db
+      .update(accountOrders)
+      .set({ status: status as any })
+      .where(eq(accountOrders.id, id))
+      .returning();
+    return updated;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
