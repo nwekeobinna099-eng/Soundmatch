@@ -92,6 +92,12 @@ export interface IStorage {
   deleteService(id: string): Promise<boolean>;
   updateAccount(id: string, updates: Partial<Account>): Promise<Account | undefined>;
   deleteAccount(id: string): Promise<boolean>;
+  
+  // Deposit management
+  getAllDeposits(): Promise<(WalletTransaction & { user?: User })[]>;
+  getPendingDeposits(): Promise<(WalletTransaction & { user?: User })[]>;
+  updateDepositStatus(id: string, status: string): Promise<WalletTransaction | undefined>;
+  getWalletByWalletId(walletId: string): Promise<Wallet | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {

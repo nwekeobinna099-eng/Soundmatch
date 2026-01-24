@@ -49,6 +49,7 @@ export const walletTransactions = pgTable("wallet_transactions", {
   amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
   description: text("description"),
   referenceId: varchar("reference_id"), // order id or account order id
+  status: varchar("status", { length: 20 }).default("completed"), // pending, completed, rejected
   createdAt: timestamp("created_at").defaultNow(),
 });
 
