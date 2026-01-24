@@ -19,6 +19,14 @@ import Orders from "@/pages/orders";
 import WalletPage from "@/pages/wallet";
 import Settings from "@/pages/settings";
 
+import AdminDashboard from "@/pages/admin/dashboard";
+import AdminUsers from "@/pages/admin/users";
+import AdminOrders from "@/pages/admin/orders";
+import AdminServices from "@/pages/admin/services";
+import AdminAccounts from "@/pages/admin/accounts";
+import AdminAccountOrders from "@/pages/admin/account-orders";
+import { AdminGuard } from "@/components/admin-guard";
+
 function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const sidebarStyle = {
     "--sidebar-width": "16rem",
@@ -53,6 +61,27 @@ function AuthenticatedRouter() {
         <Route path="/orders" component={Orders} />
         <Route path="/wallet" component={WalletPage} />
         <Route path="/settings" component={Settings} />
+        
+        {/* Admin routes */}
+        <Route path="/admin">
+          <AdminGuard><AdminDashboard /></AdminGuard>
+        </Route>
+        <Route path="/admin/users">
+          <AdminGuard><AdminUsers /></AdminGuard>
+        </Route>
+        <Route path="/admin/orders">
+          <AdminGuard><AdminOrders /></AdminGuard>
+        </Route>
+        <Route path="/admin/services">
+          <AdminGuard><AdminServices /></AdminGuard>
+        </Route>
+        <Route path="/admin/accounts">
+          <AdminGuard><AdminAccounts /></AdminGuard>
+        </Route>
+        <Route path="/admin/account-orders">
+          <AdminGuard><AdminAccountOrders /></AdminGuard>
+        </Route>
+        
         <Route component={NotFound} />
       </Switch>
     </AuthenticatedLayout>

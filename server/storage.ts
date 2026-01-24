@@ -7,6 +7,7 @@ import {
   accountCategories,
   accounts,
   accountOrders,
+  users,
   type Wallet,
   type InsertWallet,
   type WalletTransaction,
@@ -23,9 +24,10 @@ import {
   type InsertAccount,
   type AccountOrder,
   type InsertAccountOrder,
+  type User,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql, count } from "drizzle-orm";
 
 export interface IStorage {
   // Wallet operations
@@ -68,6 +70,25 @@ export interface IStorage {
   getAccountOrder(id: string): Promise<AccountOrder | undefined>;
   createAccountOrder(order: InsertAccountOrder): Promise<AccountOrder>;
   updateAccountOrderStatus(id: string, status: string): Promise<AccountOrder | undefined>;
+
+  // Admin operations
+  getUser(userId: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
+  setUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined>;
+  updateUserWalletBalance(userId: string, amount: string, type: "add" | "subtract"): Promise<Wallet>;
+  getAllOrders(): Promise<Order[]>;
+  getAllAccountOrders(): Promise<AccountOrder[]>;
+  getAdminStats(): Promise<{
+    totalUsers: number;
+    totalOrders: number;
+    totalAccountOrders: number;
+    totalRevenue: string;
+    totalDeposits: string;
+  }>;
+  updateService(id: string, updates: Partial<Service>): Promise<Service | undefined>;
+  deleteService(id: string): Promise<boolean>;
+  updateAccount(id: string, updates: Partial<Account>): Promise<Account | undefined>;
+  deleteAccount(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -268,6 +289,89 @@ export class DatabaseStorage implements IStorage {
       .where(eq(accountOrders.id, id))
       .returning();
     return updated;
+  }
+
+  // Admin operations
+  async getUser(userId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, userId));
+    return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async setUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined> {
+    const [updated] = await db
+      .update(users)
+      .set({ isAdmin, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
+  }
+
+  async updateUserWalletBalance(userId: string, amount: string, type: "add" | "subtract"): Promise<Wallet> {
+    return this.updateWalletBalance(userId, amount, type);
+  }
+
+  async getAllOrders(): Promise<Order[]> {
+    return db.select().from(orders).orderBy(desc(orders.createdAt));
+  }
+
+  async getAllAccountOrders(): Promise<AccountOrder[]> {
+    return db.select().from(accountOrders).orderBy(desc(accountOrders.createdAt));
+  }
+
+  async getAdminStats(): Promise<{
+    totalUsers: number;
+    totalOrders: number;
+    totalAccountOrders: number;
+    totalRevenue: string;
+    totalDeposits: string;
+  }> {
+    const [userCount] = await db.select({ count: count() }).from(users);
+    const [orderCount] = await db.select({ count: count() }).from(orders);
+    const [accountOrderCount] = await db.select({ count: count() }).from(accountOrders);
+    
+    const allWallets = await db.select().from(wallets);
+    const totalRevenue = allWallets.reduce((sum, w) => sum + parseFloat(w.totalSpent), 0);
+    const totalDeposits = allWallets.reduce((sum, w) => sum + parseFloat(w.totalDeposited), 0);
+
+    return {
+      totalUsers: userCount.count,
+      totalOrders: orderCount.count,
+      totalAccountOrders: accountOrderCount.count,
+      totalRevenue: totalRevenue.toFixed(2),
+      totalDeposits: totalDeposits.toFixed(2),
+    };
+  }
+
+  async updateService(id: string, updates: Partial<Service>): Promise<Service | undefined> {
+    const [updated] = await db
+      .update(services)
+      .set(updates)
+      .where(eq(services.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteService(id: string): Promise<boolean> {
+    const [deleted] = await db.delete(services).where(eq(services.id, id)).returning();
+    return !!deleted;
+  }
+
+  async updateAccount(id: string, updates: Partial<Account>): Promise<Account | undefined> {
+    const [updated] = await db
+      .update(accounts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(accounts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAccount(id: string): Promise<boolean> {
+    const [deleted] = await db.delete(accounts).where(eq(accounts.id, id)).returning();
+    return !!deleted;
   }
 }
 

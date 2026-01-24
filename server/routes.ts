@@ -1,9 +1,45 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema } from "@shared/schema";
+import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema, insertServiceSchema, insertAccountSchema, orderStatusEnum, accountOrderStatusEnum } from "@shared/schema";
 import { z } from "zod";
+
+// Admin validation schemas
+const adminWalletAdjustSchema = z.object({
+  amount: z.number().positive(),
+  type: z.enum(["add", "subtract"]),
+});
+
+const adminOrderStatusSchema = z.object({
+  status: z.enum(["pending", "in_progress", "completed", "partial", "canceled", "failed"]),
+  remains: z.number().int().optional(),
+});
+
+const adminAccountOrderStatusSchema = z.object({
+  status: z.enum(["pending", "delivered", "refunded", "replaced"]),
+});
+
+const adminToggleAdminSchema = z.object({
+  isAdmin: z.boolean(),
+});
+
+const updateServiceSchema = insertServiceSchema.partial();
+const updateAccountSchema = insertAccountSchema.partial();
+
+// Admin middleware
+const isAdmin = async (req: any, res: Response, next: NextFunction) => {
+  if (!req.user?.claims?.sub) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  
+  const user = await storage.getUser(req.user.claims.sub);
+  if (!user?.isAdmin) {
+    return res.status(403).json({ message: "Forbidden - Admin access required" });
+  }
+  
+  next();
+};
 
 export async function registerRoutes(
   httpServer: Server,
@@ -322,6 +358,331 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error creating account order:", error);
       res.status(500).json({ message: "Failed to create account order" });
+    }
+  });
+
+  // ============ Admin Routes ============
+  
+  // Check if current user is admin
+  app.get("/api/admin/check", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const user = await storage.getUser(userId);
+      res.json({ isAdmin: user?.isAdmin || false });
+    } catch (error) {
+      console.error("Error checking admin status:", error);
+      res.status(500).json({ message: "Failed to check admin status" });
+    }
+  });
+
+  // Admin stats
+  app.get("/api/admin/stats", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const stats = await storage.getAdminStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching admin stats:", error);
+      res.status(500).json({ message: "Failed to fetch admin stats" });
+    }
+  });
+
+  // Get all users (admin)
+  app.get("/api/admin/users", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      
+      // Get wallet info for each user
+      const usersWithWallet = await Promise.all(
+        users.map(async (user) => {
+          const wallet = await storage.getWallet(user.id);
+          return { ...user, wallet };
+        })
+      );
+      
+      res.json(usersWithWallet);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Toggle user admin status
+  app.patch("/api/admin/users/:userId/admin", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { userId } = req.params;
+      const parsed = adminToggleAdminSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request data", errors: parsed.error.errors });
+      }
+      
+      const updated = await storage.setUserAdmin(userId, parsed.data.isAdmin);
+      if (!updated) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating user admin status:", error);
+      res.status(500).json({ message: "Failed to update user admin status" });
+    }
+  });
+
+  // Adjust user wallet balance
+  app.post("/api/admin/users/:userId/wallet", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { userId } = req.params;
+      const parsed = adminWalletAdjustSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request data", errors: parsed.error.errors });
+      }
+      
+      const { amount, type } = parsed.data;
+      const wallet = await storage.updateUserWalletBalance(userId, amount.toString(), type);
+      
+      // Create transaction record
+      const userWallet = await storage.getWallet(userId);
+      if (userWallet) {
+        await storage.createWalletTransaction({
+          walletId: userWallet.id,
+          type: type === "add" ? "deposit" : "withdraw",
+          amount: amount.toString(),
+          description: `Admin ${type === "add" ? "credit" : "debit"}`,
+        });
+      }
+      
+      res.json(wallet);
+    } catch (error) {
+      console.error("Error adjusting wallet:", error);
+      res.status(500).json({ message: "Failed to adjust wallet" });
+    }
+  });
+
+  // Get all SMM orders (admin)
+  app.get("/api/admin/orders", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allOrders = await storage.getAllOrders();
+      
+      const ordersWithDetails = await Promise.all(
+        allOrders.map(async (order) => {
+          const service = await storage.getService(order.serviceId);
+          return { ...order, service };
+        })
+      );
+      
+      res.json(ordersWithDetails);
+    } catch (error) {
+      console.error("Error fetching all orders:", error);
+      res.status(500).json({ message: "Failed to fetch orders" });
+    }
+  });
+
+  // Update SMM order status (admin)
+  app.patch("/api/admin/orders/:orderId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { orderId } = req.params;
+      const parsed = adminOrderStatusSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid status", errors: parsed.error.errors });
+      }
+      
+      const updated = await storage.updateOrderStatus(orderId, parsed.data.status, parsed.data.remains);
+      if (!updated) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating order:", error);
+      res.status(500).json({ message: "Failed to update order" });
+    }
+  });
+
+  // Get all account orders (admin)
+  app.get("/api/admin/account-orders", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allOrders = await storage.getAllAccountOrders();
+      
+      const ordersWithDetails = await Promise.all(
+        allOrders.map(async (order) => {
+          const account = await storage.getAccount(order.accountId);
+          const category = account ? await storage.getAccountCategory(account.categoryId) : undefined;
+          return { ...order, account: account ? { ...account, category } : undefined };
+        })
+      );
+      
+      res.json(ordersWithDetails);
+    } catch (error) {
+      console.error("Error fetching account orders:", error);
+      res.status(500).json({ message: "Failed to fetch account orders" });
+    }
+  });
+
+  // Update account order status (admin)
+  app.patch("/api/admin/account-orders/:orderId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { orderId } = req.params;
+      const parsed = adminAccountOrderStatusSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid status", errors: parsed.error.errors });
+      }
+      
+      const updated = await storage.updateAccountOrderStatus(orderId, parsed.data.status);
+      if (!updated) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating account order:", error);
+      res.status(500).json({ message: "Failed to update account order" });
+    }
+  });
+
+  // Get all services (admin - includes inactive)
+  app.get("/api/admin/services", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allServices = await storage.getServices();
+      res.json(allServices);
+    } catch (error) {
+      console.error("Error fetching services:", error);
+      res.status(500).json({ message: "Failed to fetch services" });
+    }
+  });
+
+  // Create service (admin)
+  app.post("/api/admin/services", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const parsed = insertServiceSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid service data", errors: parsed.error.errors });
+      }
+      
+      const service = await storage.createService(parsed.data);
+      res.json(service);
+    } catch (error) {
+      console.error("Error creating service:", error);
+      res.status(500).json({ message: "Failed to create service" });
+    }
+  });
+
+  // Update service (admin)
+  app.patch("/api/admin/services/:serviceId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { serviceId } = req.params;
+      const parsed = updateServiceSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid service data", errors: parsed.error.errors });
+      }
+      
+      const updated = await storage.updateService(serviceId, parsed.data);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Service not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating service:", error);
+      res.status(500).json({ message: "Failed to update service" });
+    }
+  });
+
+  // Delete service (admin)
+  app.delete("/api/admin/services/:serviceId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { serviceId } = req.params;
+      const deleted = await storage.deleteService(serviceId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Service not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting service:", error);
+      res.status(500).json({ message: "Failed to delete service" });
+    }
+  });
+
+  // Get all accounts (admin - includes sold)
+  app.get("/api/admin/accounts", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allAccounts = await storage.getAccounts();
+      
+      const accountsWithCategory = await Promise.all(
+        allAccounts.map(async (account) => {
+          const category = await storage.getAccountCategory(account.categoryId);
+          return { ...account, category };
+        })
+      );
+      
+      res.json(accountsWithCategory);
+    } catch (error) {
+      console.error("Error fetching accounts:", error);
+      res.status(500).json({ message: "Failed to fetch accounts" });
+    }
+  });
+
+  // Create account (admin)
+  app.post("/api/admin/accounts", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const parsed = insertAccountSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid account data", errors: parsed.error.errors });
+      }
+      
+      const account = await storage.createAccount(parsed.data);
+      res.json(account);
+    } catch (error) {
+      console.error("Error creating account:", error);
+      res.status(500).json({ message: "Failed to create account" });
+    }
+  });
+
+  // Update account (admin)
+  app.patch("/api/admin/accounts/:accountId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { accountId } = req.params;
+      const parsed = updateAccountSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid account data", errors: parsed.error.errors });
+      }
+      
+      const updated = await storage.updateAccount(accountId, parsed.data);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Account not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating account:", error);
+      res.status(500).json({ message: "Failed to update account" });
+    }
+  });
+
+  // Delete account (admin)
+  app.delete("/api/admin/accounts/:accountId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { accountId } = req.params;
+      const deleted = await storage.deleteAccount(accountId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Account not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting account:", error);
+      res.status(500).json({ message: "Failed to delete account" });
     }
   });
 

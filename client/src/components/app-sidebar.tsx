@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -8,6 +9,9 @@ import {
   Settings,
   Zap,
   LogOut,
+  Shield,
+  Package,
+  CreditCard,
 } from "lucide-react";
 import {
   Sidebar,
@@ -23,6 +27,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
 
 const mainMenuItems = [
@@ -61,9 +66,49 @@ const settingsItems = [
   },
 ];
 
+const adminMenuItems = [
+  {
+    title: "Admin Dashboard",
+    url: "/admin",
+    icon: Shield,
+  },
+  {
+    title: "Users",
+    url: "/admin/users",
+    icon: Users,
+  },
+  {
+    title: "SMM Orders",
+    url: "/admin/orders",
+    icon: ShoppingCart,
+  },
+  {
+    title: "Account Orders",
+    url: "/admin/account-orders",
+    icon: Package,
+  },
+  {
+    title: "Services",
+    url: "/admin/services",
+    icon: CreditCard,
+  },
+  {
+    title: "Accounts",
+    url: "/admin/accounts",
+    icon: Users,
+  },
+];
+
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
+
+  const { data: adminCheck } = useQuery<{ isAdmin: boolean }>({
+    queryKey: ["/api/admin/check"],
+    enabled: !!user,
+  });
+
+  const isAdmin = adminCheck?.isAdmin || false;
 
   return (
     <Sidebar>
@@ -127,6 +172,33 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="flex items-center gap-2">
+              <Shield className="h-3 w-3" />
+              Admin
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {adminMenuItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === item.url}
+                      data-testid={`link-admin-${item.title.toLowerCase().replace(' ', '-')}`}
+                    >
+                      <Link href={item.url}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border p-4">
@@ -138,9 +210,16 @@ export function AppSidebar() {
             </AvatarFallback>
           </Avatar>
           <div className="flex flex-1 flex-col truncate">
-            <span className="text-sm font-medium truncate" data-testid="text-user-name">
-              {user?.firstName} {user?.lastName}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium truncate" data-testid="text-user-name">
+                {user?.firstName} {user?.lastName}
+              </span>
+              {isAdmin && (
+                <Badge className="bg-purple-500/20 text-purple-500 border-purple-500/30 text-[10px] px-1 py-0">
+                  Admin
+                </Badge>
+              )}
+            </div>
             <span className="text-xs text-muted-foreground truncate" data-testid="text-user-email">
               {user?.email}
             </span>

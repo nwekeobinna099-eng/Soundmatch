@@ -4,6 +4,15 @@
 A comprehensive Social Media Marketing (SMM) panel and digital account marketplace platform. Users can purchase SMM services (followers, likes, views) across multiple platforms and buy premium social media accounts.
 
 ## Recent Changes
+- **January 2026**: Admin Panel Implementation
+  - Admin role system with isAdmin flag on users
+  - Admin dashboard with platform-wide statistics
+  - User management (view, adjust balances, toggle admin)
+  - SMM order management (view all, update status)
+  - Account order management (view all, update status)
+  - Service management (CRUD operations)
+  - Account inventory management (CRUD operations)
+
 - **January 2026**: Initial MVP implementation
   - Full authentication with Replit Auth
   - Wallet-based balance system with transactions
@@ -79,6 +88,25 @@ A comprehensive Social Media Marketing (SMM) panel and digital account marketpla
 ### Dashboard
 - `GET /api/dashboard/stats` - Get dashboard statistics
 
+### Admin (requires admin role)
+- `GET /api/admin/check` - Check if current user is admin
+- `GET /api/admin/stats` - Platform-wide statistics
+- `GET /api/admin/users` - List all users with wallets
+- `PATCH /api/admin/users/:userId/admin` - Toggle admin status
+- `POST /api/admin/users/:userId/wallet` - Adjust user balance
+- `GET /api/admin/orders` - List all SMM orders
+- `PATCH /api/admin/orders/:orderId` - Update order status
+- `GET /api/admin/account-orders` - List all account orders
+- `PATCH /api/admin/account-orders/:orderId` - Update account order status
+- `GET /api/admin/services` - List all services
+- `POST /api/admin/services` - Create service
+- `PATCH /api/admin/services/:serviceId` - Update service
+- `DELETE /api/admin/services/:serviceId` - Delete service
+- `GET /api/admin/accounts` - List all accounts
+- `POST /api/admin/accounts` - Create account
+- `PATCH /api/admin/accounts/:accountId` - Update account
+- `DELETE /api/admin/accounts/:accountId` - Delete account
+
 ## Key Features
 
 ### SMM Services
@@ -100,6 +128,14 @@ A comprehensive Social Media Marketing (SMM) panel and digital account marketpla
 - Automatic deduction for purchases
 - Full transaction history
 - Balance tracking
+
+### Admin Panel
+- Platform-wide statistics (users, orders, revenue, deposits)
+- User management with balance adjustment
+- Order status management for both SMM and account orders
+- Service catalog CRUD operations
+- Account inventory CRUD operations
+- Admin access controlled by isAdmin flag in users table
 
 ## Development
 
