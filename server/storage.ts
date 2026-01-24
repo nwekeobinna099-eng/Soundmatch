@@ -396,6 +396,65 @@ export class DatabaseStorage implements IStorage {
     const [deleted] = await db.delete(accounts).where(eq(accounts.id, id)).returning();
     return !!deleted;
   }
+
+  // Deposit management
+  async getAllDeposits(): Promise<(WalletTransaction & { user?: User })[]> {
+    const deposits = await db
+      .select()
+      .from(walletTransactions)
+      .where(eq(walletTransactions.type, "deposit"))
+      .orderBy(desc(walletTransactions.createdAt));
+    
+    // Get wallet info and user info for each deposit
+    const result = await Promise.all(
+      deposits.map(async (deposit) => {
+        const [wallet] = await db.select().from(wallets).where(eq(wallets.id, deposit.walletId));
+        if (wallet) {
+          const [user] = await db.select().from(users).where(eq(users.id, wallet.userId));
+          return { ...deposit, user };
+        }
+        return deposit;
+      })
+    );
+    return result;
+  }
+
+  async getPendingDeposits(): Promise<(WalletTransaction & { user?: User })[]> {
+    const deposits = await db
+      .select()
+      .from(walletTransactions)
+      .where(and(
+        eq(walletTransactions.type, "deposit"),
+        eq(walletTransactions.status, "pending")
+      ))
+      .orderBy(desc(walletTransactions.createdAt));
+    
+    const result = await Promise.all(
+      deposits.map(async (deposit) => {
+        const [wallet] = await db.select().from(wallets).where(eq(wallets.id, deposit.walletId));
+        if (wallet) {
+          const [user] = await db.select().from(users).where(eq(users.id, wallet.userId));
+          return { ...deposit, user };
+        }
+        return deposit;
+      })
+    );
+    return result;
+  }
+
+  async updateDepositStatus(id: string, status: string): Promise<WalletTransaction | undefined> {
+    const [updated] = await db
+      .update(walletTransactions)
+      .set({ status })
+      .where(eq(walletTransactions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getWalletByWalletId(walletId: string): Promise<Wallet | undefined> {
+    const [wallet] = await db.select().from(wallets).where(eq(wallets.id, walletId));
+    return wallet;
+  }
 }
 
 export const storage = new DatabaseStorage();

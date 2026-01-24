@@ -163,12 +163,13 @@ export async function registerRoutes(
         ltc: "Litecoin",
       };
 
-      // Create a pending deposit transaction (balance not updated until confirmed)
+      // Create a pending deposit transaction (balance not updated until confirmed by admin)
       await storage.createWalletTransaction({
         walletId: wallet.id,
         type: "deposit",
         amount: amount.toFixed(2),
         description: `Pending ${cryptoNames[cryptoType]} deposit - awaiting confirmation`,
+        status: "pending",
       });
 
       res.json({ 
@@ -827,6 +828,60 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error testing provider:", error);
       res.status(500).json({ message: "Failed to test provider" });
+    }
+  });
+
+  // Admin deposit management routes
+  app.get("/api/admin/deposits", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const deposits = await storage.getAllDeposits();
+      res.json(deposits);
+    } catch (error) {
+      console.error("Error fetching deposits:", error);
+      res.status(500).json({ message: "Failed to fetch deposits" });
+    }
+  });
+
+  app.get("/api/admin/deposits/pending", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const pendingDeposits = await storage.getPendingDeposits();
+      res.json(pendingDeposits);
+    } catch (error) {
+      console.error("Error fetching pending deposits:", error);
+      res.status(500).json({ message: "Failed to fetch pending deposits" });
+    }
+  });
+
+  app.patch("/api/admin/deposits/:depositId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { depositId } = req.params;
+      const { status } = req.body;
+
+      if (!["pending", "completed", "rejected"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+
+      // Get the deposit first
+      const deposits = await storage.getAllDeposits();
+      const deposit = deposits.find(d => d.id === depositId);
+      
+      if (!deposit) {
+        return res.status(404).json({ message: "Deposit not found" });
+      }
+
+      // If approving (changing to completed), credit the user's wallet
+      if (status === "completed" && deposit.status === "pending") {
+        const wallet = await storage.getWalletByWalletId(deposit.walletId);
+        if (wallet) {
+          await storage.updateWalletBalance(wallet.userId, deposit.amount, "add");
+        }
+      }
+
+      const updated = await storage.updateDepositStatus(depositId, status);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating deposit:", error);
+      res.status(500).json({ message: "Failed to update deposit" });
     }
   });
 

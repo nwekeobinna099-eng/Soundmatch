@@ -103,6 +103,11 @@ const adminMenuItems = [
     url: "/admin/api-connections",
     icon: Plug,
   },
+  {
+    title: "Deposits",
+    url: "/admin/deposits",
+    icon: Wallet,
+  },
 ];
 
 export function AppSidebar() {

@@ -4,11 +4,18 @@
 A comprehensive Social Media Marketing (SMM) panel and digital account marketplace platform. Users can purchase SMM services (followers, likes, views) across multiple platforms and buy premium social media accounts.
 
 ## Recent Changes
+- **January 2026**: Admin Wallet Deposit Management
+  - Added admin panel for managing wallet deposits at /admin/deposits
+  - View all deposits with status filter (pending/completed/rejected)
+  - Approve or reject pending crypto deposits
+  - Automatic wallet balance credit on approval
+  - Statistics cards showing pending, completed, and rejected counts
+
 - **January 2026**: Cryptocurrency Payment Method
   - Added crypto payment option for wallet deposits
   - Supports Bitcoin (BTC), Ethereum (ETH), and Litecoin (LTC)
   - Displays wallet addresses with copy-to-clipboard functionality
-  - Creates pending deposit transaction records for tracking
+  - Creates pending deposit transaction records for admin approval
 
 - **January 2026**: UI Enhancements
   - Notification bell icon with update count in header
