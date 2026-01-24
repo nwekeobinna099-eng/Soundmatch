@@ -106,6 +106,11 @@ A comprehensive Social Media Marketing (SMM) panel and digital account marketpla
 - `POST /api/admin/accounts` - Create account
 - `PATCH /api/admin/accounts/:accountId` - Update account
 - `DELETE /api/admin/accounts/:accountId` - Delete account
+- `GET /api/admin/providers` - List all API providers
+- `POST /api/admin/providers` - Create API provider
+- `PATCH /api/admin/providers/:providerId` - Update API provider
+- `DELETE /api/admin/providers/:providerId` - Delete API provider
+- `POST /api/admin/providers/:providerId/test` - Test API connection
 
 ## Key Features
 
@@ -135,6 +140,7 @@ A comprehensive Social Media Marketing (SMM) panel and digital account marketpla
 - Order status management for both SMM and account orders
 - Service catalog CRUD operations
 - Account inventory CRUD operations
+- API connections management with connection testing
 - Admin access controlled by isAdmin flag in users table
 
 ## Development

@@ -39,8 +39,11 @@ export interface IStorage {
 
   // Provider operations
   getProviders(): Promise<Provider[]>;
+  getAllProviders(): Promise<Provider[]>;
   getProvider(id: string): Promise<Provider | undefined>;
   createProvider(provider: InsertProvider): Promise<Provider>;
+  updateProvider(id: string, data: Partial<InsertProvider>): Promise<Provider | undefined>;
+  deleteProvider(id: string): Promise<boolean>;
 
   // Service operations
   getServices(): Promise<Service[]>;
@@ -162,6 +165,10 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(providers).where(eq(providers.isActive, true));
   }
 
+  async getAllProviders(): Promise<Provider[]> {
+    return db.select().from(providers);
+  }
+
   async getProvider(id: string): Promise<Provider | undefined> {
     const [provider] = await db.select().from(providers).where(eq(providers.id, id));
     return provider;
@@ -170,6 +177,16 @@ export class DatabaseStorage implements IStorage {
   async createProvider(provider: InsertProvider): Promise<Provider> {
     const [created] = await db.insert(providers).values(provider).returning();
     return created;
+  }
+
+  async updateProvider(id: string, data: Partial<InsertProvider>): Promise<Provider | undefined> {
+    const [updated] = await db.update(providers).set(data).where(eq(providers.id, id)).returning();
+    return updated;
+  }
+
+  async deleteProvider(id: string): Promise<boolean> {
+    const result = await db.delete(providers).where(eq(providers.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Service operations

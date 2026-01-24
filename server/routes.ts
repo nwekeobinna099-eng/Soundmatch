@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema, insertServiceSchema, insertAccountSchema, orderStatusEnum, accountOrderStatusEnum } from "@shared/schema";
+import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema, insertServiceSchema, insertAccountSchema, insertProviderSchema, orderStatusEnum, accountOrderStatusEnum } from "@shared/schema";
 import { z } from "zod";
 
 // Admin validation schemas
@@ -26,6 +26,7 @@ const adminToggleAdminSchema = z.object({
 
 const updateServiceSchema = insertServiceSchema.partial();
 const updateAccountSchema = insertAccountSchema.partial();
+const updateProviderSchema = insertProviderSchema.partial();
 
 // Admin middleware
 const isAdmin = async (req: any, res: Response, next: NextFunction) => {
@@ -683,6 +684,107 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting account:", error);
       res.status(500).json({ message: "Failed to delete account" });
+    }
+  });
+
+  // Get all API providers (admin)
+  app.get("/api/admin/providers", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allProviders = await storage.getAllProviders();
+      res.json(allProviders);
+    } catch (error) {
+      console.error("Error fetching providers:", error);
+      res.status(500).json({ message: "Failed to fetch providers" });
+    }
+  });
+
+  // Create provider (admin)
+  app.post("/api/admin/providers", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const parsed = insertProviderSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid provider data", errors: parsed.error.errors });
+      }
+      
+      const provider = await storage.createProvider(parsed.data);
+      res.json(provider);
+    } catch (error) {
+      console.error("Error creating provider:", error);
+      res.status(500).json({ message: "Failed to create provider" });
+    }
+  });
+
+  // Update provider (admin)
+  app.patch("/api/admin/providers/:providerId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { providerId } = req.params;
+      const parsed = updateProviderSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid provider data", errors: parsed.error.errors });
+      }
+      
+      const updated = await storage.updateProvider(providerId, parsed.data);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Provider not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating provider:", error);
+      res.status(500).json({ message: "Failed to update provider" });
+    }
+  });
+
+  // Delete provider (admin)
+  app.delete("/api/admin/providers/:providerId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { providerId } = req.params;
+      const deleted = await storage.deleteProvider(providerId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Provider not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting provider:", error);
+      res.status(500).json({ message: "Failed to delete provider" });
+    }
+  });
+
+  // Test provider connection (admin)
+  app.post("/api/admin/providers/:providerId/test", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { providerId } = req.params;
+      const provider = await storage.getProvider(providerId);
+      
+      if (!provider) {
+        return res.status(404).json({ message: "Provider not found" });
+      }
+      
+      // Test the API connection
+      try {
+        const response = await fetch(provider.apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key: provider.apiKey, action: "balance" }),
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          res.json({ success: true, balance: data.balance || data.Balance || "Connected" });
+        } else {
+          res.json({ success: false, message: "API returned error status" });
+        }
+      } catch (apiError) {
+        res.json({ success: false, message: "Could not connect to API" });
+      }
+    } catch (error) {
+      console.error("Error testing provider:", error);
+      res.status(500).json({ message: "Failed to test provider" });
     }
   });
 

@@ -25,6 +25,7 @@ import AdminOrders from "@/pages/admin/orders";
 import AdminServices from "@/pages/admin/services";
 import AdminAccounts from "@/pages/admin/accounts";
 import AdminAccountOrders from "@/pages/admin/account-orders";
+import AdminApiConnections from "@/pages/admin/api-connections";
 import { AdminGuard } from "@/components/admin-guard";
 
 function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
@@ -80,6 +81,9 @@ function AuthenticatedRouter() {
         </Route>
         <Route path="/admin/account-orders">
           <AdminGuard><AdminAccountOrders /></AdminGuard>
+        </Route>
+        <Route path="/admin/api-connections">
+          <AdminGuard><AdminApiConnections /></AdminGuard>
         </Route>
         
         <Route component={NotFound} />

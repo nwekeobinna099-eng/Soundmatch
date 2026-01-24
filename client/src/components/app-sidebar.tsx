@@ -12,6 +12,7 @@ import {
   Shield,
   Package,
   CreditCard,
+  Plug,
 } from "lucide-react";
 import {
   Sidebar,
@@ -96,6 +97,11 @@ const adminMenuItems = [
     title: "Accounts",
     url: "/admin/accounts",
     icon: Users,
+  },
+  {
+    title: "API Connections",
+    url: "/admin/api-connections",
+    icon: Plug,
   },
 ];
 
