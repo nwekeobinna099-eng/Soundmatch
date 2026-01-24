@@ -4,6 +4,17 @@
 A comprehensive Social Media Marketing (SMM) panel and digital account marketplace platform. Users can purchase SMM services (followers, likes, views) across multiple platforms and buy premium social media accounts.
 
 ## Recent Changes
+- **January 2026**: UI Enhancements
+  - Notification bell icon with update count in header
+  - Shows recent order status updates (completed, failed, delivered, refunded)
+  - Popover displays up to 10 most recent updates
+
+- **January 2026**: API Connections Panel
+  - Admin panel for managing SMM API providers
+  - CRUD operations for providers (name, URL, API key, status)
+  - API connection testing functionality
+  - Secure API key display with show/hide toggle
+
 - **January 2026**: Admin Panel Implementation
   - Admin role system with isAdmin flag on users
   - Admin dashboard with platform-wide statistics
