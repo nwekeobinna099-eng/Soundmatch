@@ -74,8 +74,11 @@ export default function Landing() {
 
             <div className="flex items-center gap-3">
               <ThemeToggle />
+              <a href="/api/login" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-login">
+                Log In
+              </a>
               <a href="/api/login">
-                <Button data-testid="button-login">
+                <Button data-testid="button-signup">
                   Get Started
                 </Button>
               </a>
