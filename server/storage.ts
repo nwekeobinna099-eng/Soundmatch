@@ -1,6 +1,7 @@
 import {
   wallets,
   walletTransactions,
+  cryptoAddresses,
   providers,
   services,
   orders,
@@ -12,6 +13,8 @@ import {
   type InsertWallet,
   type WalletTransaction,
   type InsertWalletTransaction,
+  type CryptoAddress,
+  type InsertCryptoAddress,
   type Provider,
   type InsertProvider,
   type Service,
@@ -98,6 +101,14 @@ export interface IStorage {
   getPendingDeposits(): Promise<(WalletTransaction & { user?: User })[]>;
   updateDepositStatus(id: string, status: string): Promise<WalletTransaction | undefined>;
   getWalletByWalletId(walletId: string): Promise<Wallet | undefined>;
+
+  // Crypto address management
+  getCryptoAddresses(): Promise<CryptoAddress[]>;
+  getActiveCryptoAddresses(): Promise<CryptoAddress[]>;
+  getCryptoAddress(id: string): Promise<CryptoAddress | undefined>;
+  createCryptoAddress(address: InsertCryptoAddress): Promise<CryptoAddress>;
+  updateCryptoAddress(id: string, data: Partial<InsertCryptoAddress>): Promise<CryptoAddress | undefined>;
+  deleteCryptoAddress(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -454,6 +465,39 @@ export class DatabaseStorage implements IStorage {
   async getWalletByWalletId(walletId: string): Promise<Wallet | undefined> {
     const [wallet] = await db.select().from(wallets).where(eq(wallets.id, walletId));
     return wallet;
+  }
+
+  // Crypto address management
+  async getCryptoAddresses(): Promise<CryptoAddress[]> {
+    return db.select().from(cryptoAddresses).orderBy(desc(cryptoAddresses.createdAt));
+  }
+
+  async getActiveCryptoAddresses(): Promise<CryptoAddress[]> {
+    return db.select().from(cryptoAddresses).where(eq(cryptoAddresses.isActive, true));
+  }
+
+  async getCryptoAddress(id: string): Promise<CryptoAddress | undefined> {
+    const [address] = await db.select().from(cryptoAddresses).where(eq(cryptoAddresses.id, id));
+    return address;
+  }
+
+  async createCryptoAddress(address: InsertCryptoAddress): Promise<CryptoAddress> {
+    const [created] = await db.insert(cryptoAddresses).values(address).returning();
+    return created;
+  }
+
+  async updateCryptoAddress(id: string, data: Partial<InsertCryptoAddress>): Promise<CryptoAddress | undefined> {
+    const [updated] = await db
+      .update(cryptoAddresses)
+      .set(data)
+      .where(eq(cryptoAddresses.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCryptoAddress(id: string): Promise<boolean> {
+    const [deleted] = await db.delete(cryptoAddresses).where(eq(cryptoAddresses.id, id)).returning();
+    return !!deleted;
   }
 }
 

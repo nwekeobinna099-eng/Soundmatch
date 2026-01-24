@@ -11,9 +11,15 @@ A comprehensive Social Media Marketing (SMM) panel and digital account marketpla
   - Automatic wallet balance credit on approval
   - Statistics cards showing pending, completed, and rejected counts
 
+- **January 2026**: Crypto Address Management
+  - Admin panel for managing crypto wallet addresses at /admin/crypto-addresses
+  - Add, edit, delete crypto addresses with active/inactive toggle
+  - Wallet page fetches addresses from API (supports any crypto type)
+  - Validates deposit requests against active addresses in database
+
 - **January 2026**: Cryptocurrency Payment Method
   - Added crypto payment option for wallet deposits
-  - Supports Bitcoin (BTC), Ethereum (ETH), and Litecoin (LTC)
+  - Dynamic cryptocurrency support based on admin-configured addresses
   - Displays wallet addresses with copy-to-clipboard functionality
   - Creates pending deposit transaction records for admin approval
 

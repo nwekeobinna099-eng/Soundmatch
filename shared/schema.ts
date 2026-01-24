@@ -53,6 +53,16 @@ export const walletTransactions = pgTable("wallet_transactions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Crypto Addresses for deposits
+export const cryptoAddresses = pgTable("crypto_addresses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cryptoType: varchar("crypto_type", { length: 10 }).notNull(), // btc, eth, ltc
+  name: varchar("name", { length: 50 }).notNull(), // Bitcoin, Ethereum, Litecoin
+  address: varchar("address", { length: 200 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // SMM Providers
 export const providers = pgTable("providers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -195,6 +205,11 @@ export const insertWalletTransactionSchema = createInsertSchema(walletTransactio
   createdAt: true,
 });
 
+export const insertCryptoAddressSchema = createInsertSchema(cryptoAddresses).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertProviderSchema = createInsertSchema(providers).omit({
   id: true,
   createdAt: true,
@@ -233,6 +248,9 @@ export type InsertWallet = z.infer<typeof insertWalletSchema>;
 
 export type WalletTransaction = typeof walletTransactions.$inferSelect;
 export type InsertWalletTransaction = z.infer<typeof insertWalletTransactionSchema>;
+
+export type CryptoAddress = typeof cryptoAddresses.$inferSelect;
+export type InsertCryptoAddress = z.infer<typeof insertCryptoAddressSchema>;
 
 export type Provider = typeof providers.$inferSelect;
 export type InsertProvider = z.infer<typeof insertProviderSchema>;

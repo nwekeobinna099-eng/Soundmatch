@@ -37,7 +37,7 @@ import {
 import { SiBitcoin, SiEthereum, SiLitecoin } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Wallet, WalletTransaction } from "@shared/schema";
+import type { Wallet, WalletTransaction, CryptoAddress } from "@shared/schema";
 
 const transactionTypeConfig: Record<
   string,
@@ -52,12 +52,11 @@ const transactionTypeConfig: Record<
 const quickAmounts = [10, 25, 50, 100, 250, 500];
 
 type PaymentMethod = "demo" | "crypto";
-type CryptoType = "btc" | "eth" | "ltc";
 
-const cryptoAddresses: Record<CryptoType, { name: string; address: string; icon: typeof SiBitcoin }> = {
-  btc: { name: "Bitcoin (BTC)", address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", icon: SiBitcoin },
-  eth: { name: "Ethereum (ETH)", address: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F", icon: SiEthereum },
-  ltc: { name: "Litecoin (LTC)", address: "ltc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", icon: SiLitecoin },
+const cryptoIcons: Record<string, typeof SiBitcoin> = {
+  btc: SiBitcoin,
+  eth: SiEthereum,
+  ltc: SiLitecoin,
 };
 
 export default function WalletPage() {
@@ -65,7 +64,7 @@ export default function WalletPage() {
   const [addFundsDialogOpen, setAddFundsDialogOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("demo");
-  const [selectedCrypto, setSelectedCrypto] = useState<CryptoType>("btc");
+  const [selectedCryptoId, setSelectedCryptoId] = useState<string>("");
   const [copied, setCopied] = useState(false);
 
   const { data: wallet, isLoading: walletLoading } = useQuery<Wallet>({
@@ -75,6 +74,12 @@ export default function WalletPage() {
   const { data: transactions, isLoading: transactionsLoading } = useQuery<WalletTransaction[]>({
     queryKey: ["/api/wallet/transactions"],
   });
+
+  const { data: cryptoAddresses = [] } = useQuery<CryptoAddress[]>({
+    queryKey: ["/api/crypto-addresses"],
+  });
+
+  const selectedCrypto = cryptoAddresses.find(c => c.id === selectedCryptoId) || cryptoAddresses[0];
 
   const addFundsMutation = useMutation({
     mutationFn: async (amount: number) => {
@@ -101,7 +106,7 @@ export default function WalletPage() {
   });
 
   const cryptoDepositMutation = useMutation({
-    mutationFn: async ({ amount, cryptoType }: { amount: number; cryptoType: CryptoType }) => {
+    mutationFn: async ({ amount, cryptoType }: { amount: number; cryptoType: string }) => {
       return apiRequest("POST", "/api/wallet/crypto-deposit", { amount, cryptoType });
     },
     onSuccess: (data: any) => {
@@ -133,15 +138,16 @@ export default function WalletPage() {
       });
       return;
     }
-    if (paymentMethod === "crypto") {
-      cryptoDepositMutation.mutate({ amount: numAmount, cryptoType: selectedCrypto });
+    if (paymentMethod === "crypto" && selectedCrypto) {
+      cryptoDepositMutation.mutate({ amount: numAmount, cryptoType: selectedCrypto.cryptoType });
       return;
     }
     addFundsMutation.mutate(numAmount);
   };
 
   const handleCopyAddress = () => {
-    navigator.clipboard.writeText(cryptoAddresses[selectedCrypto].address);
+    if (!selectedCrypto) return;
+    navigator.clipboard.writeText(selectedCrypto.address);
     setCopied(true);
     toast({
       title: "Address Copied",
@@ -403,51 +409,61 @@ export default function WalletPage() {
 
               {paymentMethod === "crypto" && (
                 <div className="space-y-3 pt-2">
-                  <div className="flex gap-2">
-                    {(Object.keys(cryptoAddresses) as CryptoType[]).map((crypto) => {
-                      const CryptoIcon = cryptoAddresses[crypto].icon;
-                      return (
-                        <Button
-                          key={crypto}
-                          variant={selectedCrypto === crypto ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => setSelectedCrypto(crypto)}
-                          className="flex-1"
-                          data-testid={`button-crypto-${crypto}`}
-                        >
-                          <CryptoIcon className="h-4 w-4 mr-1" />
-                          {crypto.toUpperCase()}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                  <Card className="bg-muted/30">
-                    <CardContent className="p-3 space-y-2">
-                      <p className="text-xs text-muted-foreground" data-testid="text-crypto-instruction">
-                        Send {cryptoAddresses[selectedCrypto].name} to:
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <code className="flex-1 text-xs bg-background p-2 rounded break-all" data-testid="text-crypto-address">
-                          {cryptoAddresses[selectedCrypto].address}
-                        </code>
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          onClick={handleCopyAddress}
-                          data-testid="button-copy-address"
-                        >
-                          {copied ? (
-                            <Check className="h-4 w-4 text-green-500" />
-                          ) : (
-                            <Copy className="h-4 w-4" />
-                          )}
-                        </Button>
+                  {cryptoAddresses.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-crypto-addresses">
+                      No crypto payment addresses configured. Please contact support.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex gap-2 flex-wrap">
+                        {cryptoAddresses.map((crypto) => {
+                          const CryptoIcon = cryptoIcons[crypto.cryptoType] || SiBitcoin;
+                          return (
+                            <Button
+                              key={crypto.id}
+                              variant={selectedCrypto?.id === crypto.id ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => setSelectedCryptoId(crypto.id)}
+                              className="flex-1"
+                              data-testid={`button-crypto-${crypto.cryptoType}`}
+                            >
+                              <CryptoIcon className="h-4 w-4 mr-1" />
+                              {crypto.cryptoType.toUpperCase()}
+                            </Button>
+                          );
+                        })}
                       </div>
-                      <p className="text-xs text-muted-foreground" data-testid="text-crypto-confirmation-info">
-                        After sending, your balance will be credited within 10-30 minutes.
-                      </p>
-                    </CardContent>
-                  </Card>
+                      {selectedCrypto && (
+                        <Card className="bg-muted/30">
+                          <CardContent className="p-3 space-y-2">
+                            <p className="text-xs text-muted-foreground" data-testid="text-crypto-instruction">
+                              Send {selectedCrypto.name} to:
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <code className="flex-1 text-xs bg-background p-2 rounded break-all" data-testid="text-crypto-address">
+                                {selectedCrypto.address}
+                              </code>
+                              <Button
+                                size="icon"
+                                variant="outline"
+                                onClick={handleCopyAddress}
+                                data-testid="button-copy-address"
+                              >
+                                {copied ? (
+                                  <Check className="h-4 w-4 text-green-500" />
+                                ) : (
+                                  <Copy className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </div>
+                            <p className="text-xs text-muted-foreground" data-testid="text-crypto-confirmation-info">
+                              After sending, your balance will be credited within 10-30 minutes.
+                            </p>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -476,7 +492,7 @@ export default function WalletPage() {
             </Button>
             <Button
               onClick={handleAddFunds}
-              disabled={!amount || parseFloat(amount) <= 0 || addFundsMutation.isPending || cryptoDepositMutation.isPending}
+              disabled={!amount || parseFloat(amount) <= 0 || addFundsMutation.isPending || cryptoDepositMutation.isPending || (paymentMethod === "crypto" && !selectedCrypto)}
               data-testid="button-confirm-add-funds"
             >
               {(addFundsMutation.isPending || cryptoDepositMutation.isPending) ? (

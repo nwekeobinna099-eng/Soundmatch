@@ -108,6 +108,11 @@ const adminMenuItems = [
     url: "/admin/deposits",
     icon: Wallet,
   },
+  {
+    title: "Crypto Addresses",
+    url: "/admin/crypto-addresses",
+    icon: CreditCard,
+  },
 ];
 
 export function AppSidebar() {

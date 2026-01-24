@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema, insertServiceSchema, insertAccountSchema, insertProviderSchema, orderStatusEnum, accountOrderStatusEnum } from "@shared/schema";
+import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema, insertServiceSchema, insertAccountSchema, insertProviderSchema, insertCryptoAddressSchema, orderStatusEnum, accountOrderStatusEnum } from "@shared/schema";
 import { z } from "zod";
 
 // Admin validation schemas
@@ -27,6 +27,7 @@ const adminToggleAdminSchema = z.object({
 const updateServiceSchema = insertServiceSchema.partial();
 const updateAccountSchema = insertAccountSchema.partial();
 const updateProviderSchema = insertProviderSchema.partial();
+const updateCryptoAddressSchema = insertCryptoAddressSchema.partial();
 
 // Admin middleware
 const isAdmin = async (req: any, res: Response, next: NextFunction) => {
@@ -142,7 +143,7 @@ export async function registerRoutes(
   // Crypto deposit endpoint - creates a pending deposit record
   const cryptoDepositSchema = z.object({
     amount: z.number().positive(),
-    cryptoType: z.enum(["btc", "eth", "ltc"]),
+    cryptoType: z.string().min(1),
   });
 
   app.post("/api/wallet/crypto-deposit", isAuthenticated, async (req: any, res) => {
@@ -154,27 +155,32 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Invalid request data" });
       }
 
-      const { amount, cryptoType } = parsed.data;
+      // Validate that the crypto type exists in our active addresses
+      const activeCryptoAddresses = await storage.getActiveCryptoAddresses();
+      const validCryptoAddress = activeCryptoAddresses.find(addr => addr.cryptoType === parsed.data.cryptoType);
+      
+      if (!validCryptoAddress) {
+        return res.status(400).json({ message: "Invalid or unsupported cryptocurrency type" });
+      }
+
+      const { amount } = parsed.data;
       const wallet = await storage.getOrCreateWallet(userId);
       
-      const cryptoNames: Record<string, string> = {
-        btc: "Bitcoin",
-        eth: "Ethereum",
-        ltc: "Litecoin",
-      };
+      // Use the crypto name from the validated address
+      const cryptoName = validCryptoAddress.name;
 
       // Create a pending deposit transaction (balance not updated until confirmed by admin)
       await storage.createWalletTransaction({
         walletId: wallet.id,
         type: "deposit",
         amount: amount.toFixed(2),
-        description: `Pending ${cryptoNames[cryptoType]} deposit - awaiting confirmation`,
+        description: `Pending ${cryptoName} deposit - awaiting confirmation`,
         status: "pending",
       });
 
       res.json({ 
         success: true, 
-        message: `Crypto deposit of $${amount.toFixed(2)} initiated via ${cryptoNames[cryptoType]}. Please send the equivalent amount to the wallet address.` 
+        message: `Crypto deposit of $${amount.toFixed(2)} initiated via ${cryptoName}. Please send the equivalent amount to the wallet address.` 
       });
     } catch (error) {
       console.error("Error creating crypto deposit:", error);
@@ -828,6 +834,82 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error testing provider:", error);
       res.status(500).json({ message: "Failed to test provider" });
+    }
+  });
+
+  // Public crypto addresses endpoint (for wallet page)
+  app.get("/api/crypto-addresses", async (req: any, res) => {
+    try {
+      const addresses = await storage.getActiveCryptoAddresses();
+      res.json(addresses);
+    } catch (error) {
+      console.error("Error fetching crypto addresses:", error);
+      res.status(500).json({ message: "Failed to fetch crypto addresses" });
+    }
+  });
+
+  // Admin crypto address management routes
+  app.get("/api/admin/crypto-addresses", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const addresses = await storage.getCryptoAddresses();
+      res.json(addresses);
+    } catch (error) {
+      console.error("Error fetching crypto addresses:", error);
+      res.status(500).json({ message: "Failed to fetch crypto addresses" });
+    }
+  });
+
+  app.post("/api/admin/crypto-addresses", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const parsed = insertCryptoAddressSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid crypto address data", errors: parsed.error.errors });
+      }
+
+      const address = await storage.createCryptoAddress(parsed.data);
+      res.status(201).json(address);
+    } catch (error) {
+      console.error("Error creating crypto address:", error);
+      res.status(500).json({ message: "Failed to create crypto address" });
+    }
+  });
+
+  app.patch("/api/admin/crypto-addresses/:addressId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { addressId } = req.params;
+      const parsed = updateCryptoAddressSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid crypto address data", errors: parsed.error.errors });
+      }
+
+      const updated = await storage.updateCryptoAddress(addressId, parsed.data);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Crypto address not found" });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating crypto address:", error);
+      res.status(500).json({ message: "Failed to update crypto address" });
+    }
+  });
+
+  app.delete("/api/admin/crypto-addresses/:addressId", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const { addressId } = req.params;
+      const deleted = await storage.deleteCryptoAddress(addressId);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Crypto address not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting crypto address:", error);
+      res.status(500).json({ message: "Failed to delete crypto address" });
     }
   });
 
