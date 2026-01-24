@@ -4,10 +4,16 @@
 A comprehensive Social Media Marketing (SMM) panel and digital account marketplace platform. Users can purchase SMM services (followers, likes, views) across multiple platforms and buy premium social media accounts.
 
 ## Recent Changes
+- **January 2026**: Cryptocurrency Payment Method
+  - Added crypto payment option for wallet deposits
+  - Supports Bitcoin (BTC), Ethereum (ETH), and Litecoin (LTC)
+  - Displays wallet addresses with copy-to-clipboard functionality
+  - Creates pending deposit transaction records for tracking
+
 - **January 2026**: UI Enhancements
   - Notification bell icon with update count in header
   - Shows recent order status updates (completed, failed, delivered, refunded)
-  - Popover displays up to 10 most recent updates
+  - Popover displays up to 10 most recent updates with clear button
 
 - **January 2026**: API Connections Panel
   - Admin panel for managing SMM API providers

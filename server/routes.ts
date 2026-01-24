@@ -139,6 +139,48 @@ export async function registerRoutes(
     }
   });
 
+  // Crypto deposit endpoint - creates a pending deposit record
+  const cryptoDepositSchema = z.object({
+    amount: z.number().positive(),
+    cryptoType: z.enum(["btc", "eth", "ltc"]),
+  });
+
+  app.post("/api/wallet/crypto-deposit", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const parsed = cryptoDepositSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request data" });
+      }
+
+      const { amount, cryptoType } = parsed.data;
+      const wallet = await storage.getOrCreateWallet(userId);
+      
+      const cryptoNames: Record<string, string> = {
+        btc: "Bitcoin",
+        eth: "Ethereum",
+        ltc: "Litecoin",
+      };
+
+      // Create a pending deposit transaction (balance not updated until confirmed)
+      await storage.createWalletTransaction({
+        walletId: wallet.id,
+        type: "deposit",
+        amount: amount.toFixed(2),
+        description: `Pending ${cryptoNames[cryptoType]} deposit - awaiting confirmation`,
+      });
+
+      res.json({ 
+        success: true, 
+        message: `Crypto deposit of $${amount.toFixed(2)} initiated via ${cryptoNames[cryptoType]}. Please send the equivalent amount to the wallet address.` 
+      });
+    } catch (error) {
+      console.error("Error creating crypto deposit:", error);
+      res.status(500).json({ message: "Failed to create crypto deposit" });
+    }
+  });
+
   // ============ Services Routes ============
   app.get("/api/services", async (req, res) => {
     try {
