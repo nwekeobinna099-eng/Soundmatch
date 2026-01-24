@@ -1,4 +1,5 @@
-import { Bell } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -20,7 +21,14 @@ interface Notification {
   isPositive: boolean;
 }
 
+const CLEARED_NOTIFICATIONS_KEY = "smm_cleared_notifications";
+
 export function NotificationBell() {
+  const [clearedIds, setClearedIds] = useState<Set<string>>(() => {
+    const stored = localStorage.getItem(CLEARED_NOTIFICATIONS_KEY);
+    return stored ? new Set(JSON.parse(stored)) : new Set();
+  });
+
   const { data: orders = [] } = useQuery<Order[]>({
     queryKey: ["/api/orders"],
   });
@@ -29,7 +37,11 @@ export function NotificationBell() {
     queryKey: ["/api/account-orders"],
   });
 
-  const notifications: Notification[] = [
+  useEffect(() => {
+    localStorage.setItem(CLEARED_NOTIFICATIONS_KEY, JSON.stringify(Array.from(clearedIds)));
+  }, [clearedIds]);
+
+  const allNotifications: Notification[] = [
     ...orders
       .filter((o) => o.status === "completed" || o.status === "canceled" || o.status === "failed")
       .slice(0, 5)
@@ -56,7 +68,14 @@ export function NotificationBell() {
       })),
   ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 10);
 
+  const notifications = allNotifications.filter((n) => !clearedIds.has(n.id));
   const updateCount = notifications.length;
+
+  const handleClearAll = () => {
+    const newIds = new Set(Array.from(clearedIds));
+    allNotifications.forEach((n) => newIds.add(n.id));
+    setClearedIds(newIds);
+  };
 
   return (
     <Popover>
@@ -81,11 +100,25 @@ export function NotificationBell() {
       <PopoverContent className="w-80 p-0" align="end">
         <div className="flex items-center justify-between gap-4 border-b p-3">
           <h4 className="font-semibold" data-testid="text-notifications-title">Recent Updates</h4>
-          {updateCount > 0 && (
-            <Badge variant="secondary" data-testid="badge-update-count">
-              {updateCount} updates
-            </Badge>
-          )}
+          <div className="flex items-center gap-2">
+            {updateCount > 0 && (
+              <>
+                <Badge variant="secondary" data-testid="badge-update-count">
+                  {updateCount}
+                </Badge>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={handleClearAll}
+                  className="h-7 px-2 text-xs"
+                  data-testid="button-clear-notifications"
+                >
+                  <X className="h-3 w-3 mr-1" />
+                  Clear
+                </Button>
+              </>
+            )}
+          </div>
         </div>
         <ScrollArea className="h-[300px]">
           {notifications.length === 0 ? (
