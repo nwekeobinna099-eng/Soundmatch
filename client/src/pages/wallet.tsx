@@ -42,6 +42,7 @@ import {
   Check,
 } from "lucide-react";
 import { SiBitcoin, SiEthereum, SiLitecoin } from "react-icons/si";
+import { QRCodeSVG } from "qrcode.react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Wallet, WalletTransaction, CryptoAddress } from "@shared/schema";
@@ -464,10 +465,18 @@ export default function WalletPage() {
                       </div>
                       {selectedCrypto && (
                         <Card className="bg-muted/30">
-                          <CardContent className="p-3 space-y-2">
+                          <CardContent className="p-3 space-y-3">
                             <p className="text-xs text-muted-foreground" data-testid="text-crypto-instruction">
                               Send {selectedCrypto.name} to:
                             </p>
+                            <div className="flex justify-center p-3 bg-white rounded-lg">
+                              <QRCodeSVG
+                                value={selectedCrypto.address}
+                                size={140}
+                                level="M"
+                                data-testid="qrcode-crypto-address"
+                              />
+                            </div>
                             <div className="flex items-center gap-2">
                               <code className="flex-1 text-xs bg-background p-2 rounded break-all" data-testid="text-crypto-address">
                                 {selectedCrypto.address}
