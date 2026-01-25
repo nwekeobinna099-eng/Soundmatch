@@ -272,6 +272,7 @@ export default function WalletPage() {
                     <TableHead>Type</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Amount</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead>Date</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -280,6 +281,15 @@ export default function WalletPage() {
                     const config = transactionTypeConfig[transaction.type] || transactionTypeConfig.deposit;
                     const Icon = config.icon;
                     const isPositive = transaction.type === "deposit" || transaction.type === "refund";
+                    const status = transaction.status || "completed";
+
+                    const statusConfig: Record<string, { variant: "default" | "secondary" | "destructive"; label: string }> = {
+                      pending: { variant: "secondary", label: "Pending" },
+                      completed: { variant: "default", label: "Completed" },
+                      rejected: { variant: "destructive", label: "Rejected" },
+                    };
+
+                    const statusInfo = statusConfig[status] || statusConfig.completed;
 
                     return (
                       <TableRow key={transaction.id} data-testid={`transaction-row-${transaction.id}`}>
@@ -297,9 +307,14 @@ export default function WalletPage() {
                           </span>
                         </TableCell>
                         <TableCell>
-                          <span className={`font-medium ${isPositive ? "text-green-500" : "text-foreground"}`}>
+                          <span className={`font-medium ${status === "completed" && isPositive ? "text-green-500" : status === "pending" ? "text-muted-foreground" : "text-foreground"}`}>
                             {isPositive ? "+" : "-"}${Math.abs(parseFloat(transaction.amount)).toFixed(2)}
                           </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={statusInfo.variant} data-testid={`badge-status-${transaction.id}`}>
+                            {statusInfo.label}
+                          </Badge>
                         </TableCell>
                         <TableCell>
                           <span className="text-sm text-muted-foreground">
