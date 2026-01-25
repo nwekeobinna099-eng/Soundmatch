@@ -285,6 +285,18 @@ export const addFundsSchema = z.object({
   amount: z.number().positive(),
 });
 
+export const bulkOrderItemSchema = z.object({
+  serviceId: z.string(),
+  link: z.string().url(),
+  quantity: z.number().int().positive(),
+});
+
+export const bulkOrderSchema = z.object({
+  orders: z.array(bulkOrderItemSchema).min(1).max(100),
+});
+
 export type CreateSMMOrderInput = z.infer<typeof createSMMOrderSchema>;
 export type PurchaseAccountInput = z.infer<typeof purchaseAccountSchema>;
 export type AddFundsInput = z.infer<typeof addFundsSchema>;
+export type BulkOrderInput = z.infer<typeof bulkOrderSchema>;
+export type BulkOrderItem = z.infer<typeof bulkOrderItemSchema>;

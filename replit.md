@@ -11,6 +11,13 @@ A comprehensive Social Media Marketing (SMM) panel and digital account marketpla
   - Automatic wallet balance credit on approval
   - Statistics cards showing pending, completed, and rejected counts
 
+- **January 2026**: Bulk Order Feature
+  - Added bulk order button on SMM Services page
+  - Create multiple orders at once with different services/links/quantities
+  - Real-time total cost calculation
+  - Validates all orders before processing
+  - Single wallet deduction for all orders
+
 - **January 2026**: Crypto Address Management
   - Admin panel for managing crypto wallet addresses at /admin/crypto-addresses
   - Add, edit, delete crypto addresses with active/inactive toggle

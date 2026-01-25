@@ -26,11 +26,19 @@ import {
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Search, Zap, ShoppingCart, Info, RefreshCw } from "lucide-react";
+import { Search, Zap, ShoppingCart, Info, RefreshCw, Layers, Plus, Trash2 } from "lucide-react";
 import { SiInstagram, SiTiktok, SiYoutube, SiX, SiFacebook, SiTelegram } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Service, Wallet } from "@shared/schema";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const platformIcons: Record<string, React.ElementType> = {
   instagram: SiInstagram,
@@ -108,12 +116,23 @@ function ServiceCard({ service, onOrder }: { service: Service; onOrder: (service
   );
 }
 
+interface BulkOrderItem {
+  id: string;
+  serviceId: string;
+  link: string;
+  quantity: number;
+}
+
 export default function Services() {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [selectedPlatform, setSelectedPlatform] = useState("all");
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [orderDialogOpen, setOrderDialogOpen] = useState(false);
+  const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+  const [bulkOrders, setBulkOrders] = useState<BulkOrderItem[]>([
+    { id: crypto.randomUUID(), serviceId: "", link: "", quantity: 1000 }
+  ]);
 
   const { data: services, isLoading } = useQuery<Service[]>({
     queryKey: ["/api/services"],
@@ -155,8 +174,74 @@ export default function Services() {
     },
   });
 
+  const bulkOrderMutation = useMutation({
+    mutationFn: async (orders: { serviceId: string; link: string; quantity: number }[]) => {
+      return apiRequest("POST", "/api/orders/bulk", { orders });
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Bulk Order Placed!",
+        description: data.message || `Successfully created ${bulkOrders.length} orders`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/wallet"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      setBulkDialogOpen(false);
+      setBulkOrders([{ id: crypto.randomUUID(), serviceId: "", link: "", quantity: 1000 }]);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Bulk Order Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const addBulkOrderRow = () => {
+    setBulkOrders([...bulkOrders, { id: crypto.randomUUID(), serviceId: "", link: "", quantity: 1000 }]);
+  };
+
+  const removeBulkOrderRow = (id: string) => {
+    if (bulkOrders.length > 1) {
+      setBulkOrders(bulkOrders.filter(o => o.id !== id));
+    }
+  };
+
+  const updateBulkOrder = (id: string, field: keyof BulkOrderItem, value: string | number) => {
+    setBulkOrders(bulkOrders.map(o => o.id === id ? { ...o, [field]: value } : o));
+  };
+
+  const calculateBulkTotal = () => {
+    return bulkOrders.reduce((total, order) => {
+      const service = services?.find(s => s.id === order.serviceId);
+      if (service && order.quantity > 0) {
+        return total + (order.quantity / 1000) * parseFloat(service.rate);
+      }
+      return total;
+    }, 0);
+  };
+
+  const isValidBulkOrder = () => {
+    return bulkOrders.every(order => {
+      const service = services?.find(s => s.id === order.serviceId);
+      if (!service) return false;
+      try {
+        new URL(order.link);
+      } catch {
+        return false;
+      }
+      return order.quantity >= service.min && order.quantity <= service.max;
+    });
+  };
+
+  const handleBulkSubmit = () => {
+    const orders = bulkOrders.map(({ serviceId, link, quantity }) => ({ serviceId, link, quantity }));
+    bulkOrderMutation.mutate(orders);
+  };
+
   const platforms = services
-    ? ["all", ...new Set(services.map((s) => s.platform.toLowerCase()))]
+    ? ["all", ...Array.from(new Set(services.map((s) => s.platform.toLowerCase())))]
     : ["all"];
 
   const filteredServices = services?.filter((service) => {
@@ -168,7 +253,7 @@ export default function Services() {
   });
 
   const categories = filteredServices
-    ? [...new Set(filteredServices.map((s) => s.category))]
+    ? Array.from(new Set(filteredServices.map((s) => s.category)))
     : [];
 
   const handleOrder = (service: Service) => {
@@ -211,11 +296,21 @@ export default function Services() {
             data-testid="input-search-services"
           />
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span>Balance:</span>
-          <span className="font-semibold text-foreground" data-testid="text-balance">
-            ${balance.toFixed(2)}
-          </span>
+        <div className="flex items-center gap-4">
+          <Button 
+            variant="outline" 
+            onClick={() => setBulkDialogOpen(true)}
+            data-testid="button-bulk-order"
+          >
+            <Layers className="mr-2 h-4 w-4" />
+            Bulk Order
+          </Button>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>Balance:</span>
+            <span className="font-semibold text-foreground" data-testid="text-balance">
+              ${balance.toFixed(2)}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -401,6 +496,183 @@ export default function Services() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Order Dialog */}
+      <Dialog open={bulkDialogOpen} onOpenChange={setBulkDialogOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh]" data-testid="dialog-bulk-order">
+          <DialogHeader>
+            <DialogTitle>Bulk Order</DialogTitle>
+            <DialogDescription>
+              Create multiple orders at once. Add services, links, and quantities below.
+            </DialogDescription>
+          </DialogHeader>
+
+          <ScrollArea className="max-h-[400px] pr-4">
+            <div className="space-y-4">
+              {bulkOrders.map((order, index) => {
+                const selectedService = services?.find(s => s.id === order.serviceId);
+                const PlatformIcon = selectedService 
+                  ? platformIcons[selectedService.platform.toLowerCase()] || Zap 
+                  : Zap;
+                const orderCost = selectedService && order.quantity > 0
+                  ? (order.quantity / 1000) * parseFloat(selectedService.rate)
+                  : 0;
+
+                return (
+                  <Card key={order.id} className="p-4" data-testid={`bulk-order-row-${index}`}>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">Order #{index + 1}</span>
+                        {bulkOrders.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeBulkOrderRow(order.id)}
+                            data-testid={`button-remove-order-${index}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="grid gap-3">
+                        <div>
+                          <label className="text-sm text-muted-foreground mb-1 block">Service</label>
+                          <Select
+                            value={order.serviceId}
+                            onValueChange={(value) => updateBulkOrder(order.id, "serviceId", value)}
+                          >
+                            <SelectTrigger data-testid={`select-service-${index}`}>
+                              <SelectValue placeholder="Select a service" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {services?.filter(s => s.isActive).map((service) => {
+                                const Icon = platformIcons[service.platform.toLowerCase()] || Zap;
+                                return (
+                                  <SelectItem key={service.id} value={service.id}>
+                                    <div className="flex items-center gap-2">
+                                      <Icon className="h-4 w-4" />
+                                      <span className="truncate">{service.name}</span>
+                                      <span className="text-muted-foreground">
+                                        (${parseFloat(service.rate).toFixed(2)}/1K)
+                                      </span>
+                                    </div>
+                                  </SelectItem>
+                                );
+                              })}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-sm text-muted-foreground mb-1 block">Link</label>
+                            <Input
+                              placeholder="https://..."
+                              value={order.link}
+                              onChange={(e) => updateBulkOrder(order.id, "link", e.target.value)}
+                              data-testid={`input-bulk-link-${index}`}
+                            />
+                          </div>
+                          <div>
+                            <label className="text-sm text-muted-foreground mb-1 block">
+                              Quantity {selectedService && `(${selectedService.min}-${selectedService.max})`}
+                            </label>
+                            <Input
+                              type="number"
+                              min={selectedService?.min || 1}
+                              max={selectedService?.max || 100000}
+                              value={order.quantity}
+                              onChange={(e) => updateBulkOrder(order.id, "quantity", parseInt(e.target.value) || 0)}
+                              data-testid={`input-bulk-quantity-${index}`}
+                            />
+                          </div>
+                        </div>
+
+                        {selectedService && (
+                          <div className="flex justify-between text-sm pt-2 border-t">
+                            <span className="text-muted-foreground">Order Cost:</span>
+                            <span className="font-medium">${orderCost.toFixed(2)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </ScrollArea>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={addBulkOrderRow}
+            disabled={bulkOrders.length >= 100}
+            data-testid="button-add-order-row"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Add Another Order
+          </Button>
+
+          <Card className="bg-muted/50">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Total Orders</span>
+                <span>{bulkOrders.length}</span>
+              </div>
+              <div className="flex justify-between font-medium pt-2 border-t">
+                <span>Total Cost</span>
+                <span className="text-primary" data-testid="text-bulk-total">
+                  ${calculateBulkTotal().toFixed(2)}
+                </span>
+              </div>
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">Your Balance</span>
+                <span className={balance >= calculateBulkTotal() ? "text-green-500" : "text-destructive"}>
+                  ${balance.toFixed(2)}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {balance < calculateBulkTotal() && (
+            <div className="flex items-center gap-2 text-sm text-destructive">
+              <Info className="h-4 w-4" />
+              <span>Insufficient balance. Please add funds to your wallet.</span>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setBulkDialogOpen(false)}
+              data-testid="button-cancel-bulk"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleBulkSubmit}
+              disabled={!isValidBulkOrder() || balance < calculateBulkTotal() || bulkOrderMutation.isPending}
+              data-testid="button-submit-bulk"
+            >
+              {bulkOrderMutation.isPending ? (
+                <>
+                  <Zap className="mr-2 h-4 w-4 animate-pulse" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <Layers className="mr-2 h-4 w-4" />
+                  Place {bulkOrders.length} Orders
+                </>
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema, insertServiceSchema, insertAccountSchema, insertProviderSchema, insertCryptoAddressSchema, orderStatusEnum, accountOrderStatusEnum } from "@shared/schema";
+import { createSMMOrderSchema, purchaseAccountSchema, addFundsSchema, insertServiceSchema, insertAccountSchema, insertProviderSchema, insertCryptoAddressSchema, orderStatusEnum, accountOrderStatusEnum, bulkOrderSchema } from "@shared/schema";
 import { z } from "zod";
 
 // Admin validation schemas
@@ -287,6 +287,108 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error creating order:", error);
       res.status(500).json({ message: "Failed to create order" });
+    }
+  });
+
+  // Bulk order endpoint - create multiple orders at once
+  app.post("/api/orders/bulk", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = getUserId(req);
+      const parsed = bulkOrderSchema.safeParse(req.body);
+
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid bulk order data", errors: parsed.error.errors });
+      }
+
+      const { orders: orderItems } = parsed.data;
+      const errors: { index: number; error: string }[] = [];
+      let totalCost = 0;
+
+      // First pass: validate ALL orders upfront and calculate total cost
+      const validatedOrders: { index: number; serviceId: string; link: string; quantity: number; service: any; price: number }[] = [];
+      
+      for (let i = 0; i < orderItems.length; i++) {
+        const item = orderItems[i];
+        const service = await storage.getService(item.serviceId);
+        
+        if (!service) {
+          errors.push({ index: i, error: `Order #${i + 1}: Service not found` });
+          continue;
+        }
+
+        if (item.quantity < service.min || item.quantity > service.max) {
+          errors.push({ 
+            index: i, 
+            error: `Order #${i + 1}: Quantity must be between ${service.min} and ${service.max}` 
+          });
+          continue;
+        }
+
+        const price = (item.quantity / 1000) * parseFloat(service.rate);
+        totalCost += price;
+        validatedOrders.push({ index: i, ...item, service, price });
+      }
+
+      // All-or-nothing: reject entire batch if any order is invalid
+      if (errors.length > 0) {
+        return res.status(400).json({ 
+          message: `Validation failed for ${errors.length} order(s). Please fix all errors before submitting.`,
+          errors 
+        });
+      }
+
+      // Check wallet balance for total cost
+      const wallet = await storage.getOrCreateWallet(userId);
+      if (parseFloat(wallet.balance) < totalCost) {
+        return res.status(400).json({ 
+          message: `Insufficient balance. Total cost: $${totalCost.toFixed(2)}, Your balance: $${parseFloat(wallet.balance).toFixed(2)}` 
+        });
+      }
+
+      // Deduct total from wallet
+      await storage.updateWalletBalance(userId, totalCost.toFixed(2), "subtract");
+
+      // Create transaction for bulk order
+      await storage.createWalletTransaction({
+        walletId: wallet.id,
+        type: "purchase",
+        amount: totalCost.toFixed(2),
+        description: `Bulk SMM Order: ${validatedOrders.length} orders`,
+      });
+
+      // Create all orders
+      const createdOrders: { index: number; order: any }[] = [];
+      for (const item of validatedOrders) {
+        const order = await storage.createOrder({
+          userId,
+          serviceId: item.serviceId,
+          providerId: item.service.providerId,
+          link: item.link,
+          quantity: item.quantity,
+          price: item.price.toFixed(2),
+          status: "pending",
+        });
+
+        createdOrders.push({ index: item.index, order });
+
+        // Simulate order processing
+        setTimeout(async () => {
+          await storage.updateOrderStatus(order.id, "in_progress");
+          setTimeout(async () => {
+            await storage.updateOrderStatus(order.id, "completed");
+          }, 5000);
+        }, 2000);
+      }
+
+      res.json({ 
+        success: true, 
+        message: `Successfully created ${validatedOrders.length} orders`,
+        totalCost: totalCost.toFixed(2),
+        orders: createdOrders
+      });
+    } catch (error) {
+      console.error("Error creating bulk orders:", error);
+      res.status(500).json({ message: "Failed to create bulk orders" });
     }
   });
 
