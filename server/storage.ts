@@ -99,7 +99,7 @@ export interface IStorage {
   // Deposit management
   getAllDeposits(): Promise<(WalletTransaction & { user?: User })[]>;
   getPendingDeposits(): Promise<(WalletTransaction & { user?: User })[]>;
-  updateDepositStatus(id: string, status: string): Promise<WalletTransaction | undefined>;
+  updateDepositStatus(id: string, status: string, description?: string): Promise<WalletTransaction | undefined>;
   getWalletByWalletId(walletId: string): Promise<Wallet | undefined>;
 
   // Crypto address management
@@ -453,10 +453,14 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async updateDepositStatus(id: string, status: string): Promise<WalletTransaction | undefined> {
+  async updateDepositStatus(id: string, status: string, description?: string): Promise<WalletTransaction | undefined> {
+    const updateData: { status: string; description?: string } = { status };
+    if (description) {
+      updateData.description = description;
+    }
     const [updated] = await db
       .update(walletTransactions)
-      .set({ status })
+      .set(updateData)
       .where(eq(walletTransactions.id, id))
       .returning();
     return updated;

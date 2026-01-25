@@ -1065,7 +1065,20 @@ export async function registerRoutes(
         }
       }
 
-      const updated = await storage.updateDepositStatus(depositId, status);
+      // Update description based on new status
+      let newDescription: string | undefined = deposit.description || undefined;
+      if (status === "completed") {
+        // Extract crypto type from original description if present
+        const cryptoMatch = deposit.description?.match(/Pending (\w+) deposit/i);
+        const cryptoType = cryptoMatch ? cryptoMatch[1] : "Crypto";
+        newDescription = `${cryptoType} deposit confirmed`;
+      } else if (status === "rejected") {
+        const cryptoMatch = deposit.description?.match(/Pending (\w+) deposit/i);
+        const cryptoType = cryptoMatch ? cryptoMatch[1] : "Crypto";
+        newDescription = `${cryptoType} deposit rejected`;
+      }
+
+      const updated = await storage.updateDepositStatus(depositId, status, newDescription);
       res.json(updated);
     } catch (error) {
       console.error("Error updating deposit:", error);
