@@ -21,6 +21,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { format } from "date-fns";
 import {
   Wallet as WalletIcon,
@@ -415,23 +422,30 @@ export default function WalletPage() {
                     </p>
                   ) : (
                     <>
-                      <div className="flex gap-2 flex-wrap">
-                        {cryptoAddresses.map((crypto) => {
-                          const CryptoIcon = cryptoIcons[crypto.cryptoType] || SiBitcoin;
-                          return (
-                            <Button
-                              key={crypto.id}
-                              variant={selectedCrypto?.id === crypto.id ? "default" : "outline"}
-                              size="sm"
-                              onClick={() => setSelectedCryptoId(crypto.id)}
-                              className="flex-1"
-                              data-testid={`button-crypto-${crypto.cryptoType}`}
-                            >
-                              <CryptoIcon className="h-4 w-4 mr-1" />
-                              {crypto.cryptoType.toUpperCase()}
-                            </Button>
-                          );
-                        })}
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">Select Cryptocurrency</label>
+                        <Select
+                          value={selectedCryptoId || cryptoAddresses[0]?.id}
+                          onValueChange={(value) => setSelectedCryptoId(value)}
+                        >
+                          <SelectTrigger data-testid="select-crypto-type">
+                            <SelectValue placeholder="Select cryptocurrency" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {cryptoAddresses.map((crypto) => {
+                              const CryptoIcon = cryptoIcons[crypto.cryptoType] || SiBitcoin;
+                              return (
+                                <SelectItem key={crypto.id} value={crypto.id}>
+                                  <div className="flex items-center gap-2">
+                                    <CryptoIcon className="h-4 w-4" />
+                                    <span>{crypto.name}</span>
+                                    <span className="text-muted-foreground uppercase">({crypto.cryptoType})</span>
+                                  </div>
+                                </SelectItem>
+                              );
+                            })}
+                          </SelectContent>
+                        </Select>
                       </div>
                       {selectedCrypto && (
                         <Card className="bg-muted/30">
