@@ -226,6 +226,7 @@ export default function Services() {
     return bulkOrders.every(order => {
       const service = services?.find(s => s.id === order.serviceId);
       if (!service) return false;
+      if (!order.link || order.link.trim() === "") return false;
       try {
         new URL(order.link);
       } catch {
@@ -233,6 +234,31 @@ export default function Services() {
       }
       return order.quantity >= service.min && order.quantity <= service.max;
     });
+  };
+
+  const getValidationErrors = () => {
+    const errors: string[] = [];
+    bulkOrders.forEach((order, index) => {
+      const service = services?.find(s => s.id === order.serviceId);
+      if (!service) {
+        errors.push(`Order #${index + 1}: Please select a service`);
+        return;
+      }
+      if (!order.link || order.link.trim() === "") {
+        errors.push(`Order #${index + 1}: Please enter a link`);
+        return;
+      }
+      try {
+        new URL(order.link);
+      } catch {
+        errors.push(`Order #${index + 1}: Link must be a valid URL (e.g., https://instagram.com/...)`);
+        return;
+      }
+      if (order.quantity < service.min || order.quantity > service.max) {
+        errors.push(`Order #${index + 1}: Quantity must be between ${service.min} and ${service.max}`);
+      }
+    });
+    return errors;
   };
 
   const handleBulkSubmit = () => {
@@ -640,9 +666,13 @@ export default function Services() {
           </Card>
 
           {!isValidBulkOrder() && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Info className="h-4 w-4" />
-              <span>Please fill in all fields with valid data for each order.</span>
+            <div className="space-y-1">
+              {getValidationErrors().map((error, i) => (
+                <div key={i} className="flex items-center gap-2 text-sm text-destructive">
+                  <Info className="h-4 w-4 flex-shrink-0" />
+                  <span>{error}</span>
+                </div>
+              ))}
             </div>
           )}
 
