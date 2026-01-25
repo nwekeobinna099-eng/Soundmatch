@@ -639,7 +639,14 @@ export default function Services() {
             </CardContent>
           </Card>
 
-          {balance < calculateBulkTotal() && (
+          {!isValidBulkOrder() && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Info className="h-4 w-4" />
+              <span>Please fill in all fields with valid data for each order.</span>
+            </div>
+          )}
+
+          {isValidBulkOrder() && balance < calculateBulkTotal() && (
             <div className="flex items-center gap-2 text-sm text-destructive">
               <Info className="h-4 w-4" />
               <span>Insufficient balance. Please add funds to your wallet.</span>
