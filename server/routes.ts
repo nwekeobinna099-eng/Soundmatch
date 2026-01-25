@@ -963,13 +963,17 @@ export async function registerRoutes(
 
   app.post("/api/admin/crypto-addresses", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
+      console.log("Creating crypto address, body:", req.body);
       const parsed = insertCryptoAddressSchema.safeParse(req.body);
       
       if (!parsed.success) {
+        console.log("Validation failed:", parsed.error.errors);
         return res.status(400).json({ message: "Invalid crypto address data", errors: parsed.error.errors });
       }
 
+      console.log("Parsed data:", parsed.data);
       const address = await storage.createCryptoAddress(parsed.data);
+      console.log("Created address:", address);
       res.status(201).json(address);
     } catch (error) {
       console.error("Error creating crypto address:", error);
