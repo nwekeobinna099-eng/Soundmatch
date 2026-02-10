@@ -1,0 +1,11 @@
+client/src/pages/accounts.tsx(182,18): error TS2802: Type 'Set<string>' can only be iterated through when using the '--downlevelIteration' flag or with a '--target' of 'es2015' or higher.
+client/src/pages/dashboard.tsx(211,27): error TS2322: Type '"link"' is not assignable to type '"default" | "destructive" | "outline" | "secondary" | "ghost" | null | undefined'.
+server/replit_integrations/auth/storage.ts(26,39): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+server/replit_integrations/auth/storage.ts(27,13): error TS2322: Type '{ createdAt: Date; updatedAt: Date; isAdmin: boolean; id?: string | undefined; email?: string | null | undefined; firstName?: string | null | undefined; lastName?: string | null | undefined; profileImageUrl?: string | ... 1 more ... | undefined; }' is not assignable to type '{ id: string; email: string | null; firstName: string | null; lastName: string | null; profileImageUrl: string | null; isAdmin: boolean; createdAt: Date | null; updatedAt: Date | null; }'.
+  Types of property 'id' are incompatible.
+    Type 'string | undefined' is not assignable to type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+server/replit_integrations/auth/storage.ts(33,22): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+server/storage-mem.ts(4,8): error TS2724: '"@shared/schema"' has no exported member named 'InsertUser'. Did you mean 'UpsertUser'?

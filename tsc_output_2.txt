@@ -1,0 +1,4 @@
+server/storage-mem.ts(351,11): error TS2322: Type '{ id: string; createdAt: Date; updatedAt: Date; isAdmin: false; email?: string | null | undefined; firstName?: string | null | undefined; lastName?: string | null | undefined; profileImageUrl?: string | ... 1 more ... | undefined; }' is not assignable to type '{ id: string; email: string | null; firstName: string | null; lastName: string | null; profileImageUrl: string | null; isAdmin: boolean; createdAt: Date | null; updatedAt: Date | null; }'.
+  Types of property 'email' are incompatible.
+    Type 'string | null | undefined' is not assignable to type 'string | null'.
+      Type 'undefined' is not assignable to type 'string | null'.

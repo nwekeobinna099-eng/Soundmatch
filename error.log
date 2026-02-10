@@ -1,0 +1,19 @@
+DATABASE_URL must be set. Did you forget to provision a database? (Running in memory-only mode)
+file:///C:/Users/utopi/Workspace/Soundmatch/node_modules/openid-client/build/index.js:89
+    const err = new TypeError(message, { cause });
+                ^
+
+TypeError: "clientId" must be a non-empty string
+    at CodedTypeError (C:\Users\utopi\Workspace\Soundmatch\node_modules\openid-client\src\index.ts:839:15)
+    at new Configuration (C:\Users\utopi\Workspace\Soundmatch\node_modules\openid-client\src\index.ts:1849:13)
+    at Module.discovery (C:\Users\utopi\Workspace\Soundmatch\node_modules\openid-client\src\index.ts:1281:20)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async memoize.maxAge (C:\Users\utopi\Workspace\Soundmatch\server\replit_integrations\auth\replitAuth.ts:13:12)
+    at async setupAuth (C:\Users\utopi\Workspace\Soundmatch\server\replit_integrations\auth\replitAuth.ts:81:18)
+    at async registerRoutes (C:\Users\utopi\Workspace\Soundmatch\server\routes.ts:51:3)
+    at async <anonymous> (C:\Users\utopi\Workspace\Soundmatch\server\index.ts:64:3) {
+  code: 'ERR_INVALID_ARG_TYPE',
+  [cause]: undefined
+}
+
+Node.js v22.19.0

@@ -146,7 +146,7 @@ export default function Settings() {
             <div className="space-y-0.5">
               <Label>Authentication</Label>
               <p className="text-sm text-muted-foreground">
-                You are signed in with Replit Auth
+                You are signed in with email and password
               </p>
             </div>
             <Badge variant="outline" className="text-green-500 border-green-500/50">

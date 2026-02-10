@@ -1,8 +1,10 @@
 import express, { type Request, Response, NextFunction } from "express";
+import helmet from "helmet";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { seedDatabase } from "./seed";
+import { authRateLimiter } from "./middleware/security";
 
 const app = express();
 const httpServer = createServer(app);
@@ -13,6 +15,11 @@ declare module "http" {
   }
 }
 
+// Security middleware
+app.use(helmet({
+  contentSecurityPolicy: process.env.NODE_ENV === "production" ? undefined : false,
+}));
+
 app.use(
   express.json({
     verify: (req, _res, buf) => {
@@ -22,6 +29,10 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+// Apply rate limiting to auth routes
+app.use("/api/auth/login", authRateLimiter);
+app.use("/api/auth/register", authRateLimiter);
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -62,12 +73,17 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(httpServer, app);
-  
+
   // Seed database with initial data
-  try {
-    await seedDatabase();
-  } catch (error) {
-    console.error("Failed to seed database:", error);
+  if (process.env.DATABASE_URL) {
+    try {
+      await seedDatabase();
+    } catch (error) {
+      console.error("Failed to seed database:", error);
+    }
+  } else {
+    console.log("Running with memory storage, skipping database seed");
+    // Could seed memory storage here if implemented
   }
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
@@ -102,7 +118,6 @@ app.use((req, res, next) => {
     {
       port,
       host: "0.0.0.0",
-      reusePort: true,
     },
     () => {
       log(`serving on port ${port}`);

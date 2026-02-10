@@ -95,7 +95,7 @@ export interface IStorage {
   deleteService(id: string): Promise<boolean>;
   updateAccount(id: string, updates: Partial<Account>): Promise<Account | undefined>;
   deleteAccount(id: string): Promise<boolean>;
-  
+
   // Deposit management
   getAllDeposits(): Promise<(WalletTransaction & { user?: User })[]>;
   getPendingDeposits(): Promise<(WalletTransaction & { user?: User })[]>;
@@ -119,22 +119,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOrCreateWallet(userId: string): Promise<Wallet> {
-    let wallet = await this.getWallet(userId);
-    if (!wallet) {
-      const [newWallet] = await db
-        .insert(wallets)
-        .values({ userId, balance: "0.00", totalSpent: "0.00", totalDeposited: "0.00" })
-        .returning();
-      wallet = newWallet;
+    const existingWallet = await this.getWallet(userId);
+    if (existingWallet) {
+      return existingWallet;
     }
-    return wallet;
+
+    const [newWallet] = await db
+      .insert(wallets)
+      .values({ userId, balance: "0.00", totalSpent: "0.00", totalDeposited: "0.00" })
+      .returning();
+    return newWallet;
   }
 
   async updateWalletBalance(userId: string, amount: string, type: "add" | "subtract"): Promise<Wallet> {
     const wallet = await this.getOrCreateWallet(userId);
     const currentBalance = parseFloat(wallet.balance);
     const changeAmount = parseFloat(amount);
-    
+
     let newBalance: number;
     let newTotalSpent = parseFloat(wallet.totalSpent);
     let newTotalDeposited = parseFloat(wallet.totalDeposited);
@@ -164,7 +165,7 @@ export class DatabaseStorage implements IStorage {
   async getWalletTransactions(userId: string): Promise<WalletTransaction[]> {
     const wallet = await this.getWallet(userId);
     if (!wallet) return [];
-    
+
     return db
       .select()
       .from(walletTransactions)
@@ -245,7 +246,7 @@ export class DatabaseStorage implements IStorage {
     if (remains !== undefined) {
       updates.remains = remains;
     }
-    
+
     const [updated] = await db
       .update(orders)
       .set(updates)
@@ -366,10 +367,10 @@ export class DatabaseStorage implements IStorage {
     const [userCount] = await db.select({ count: count() }).from(users);
     const [orderCount] = await db.select({ count: count() }).from(orders);
     const [accountOrderCount] = await db.select({ count: count() }).from(accountOrders);
-    
+
     const allWallets = await db.select().from(wallets);
-    const totalRevenue = allWallets.reduce((sum, w) => sum + parseFloat(w.totalSpent), 0);
-    const totalDeposits = allWallets.reduce((sum, w) => sum + parseFloat(w.totalDeposited), 0);
+    const totalRevenue = allWallets.reduce((sum: number, w: Wallet) => sum + parseFloat(w.totalSpent), 0);
+    const totalDeposits = allWallets.reduce((sum: number, w: Wallet) => sum + parseFloat(w.totalDeposited), 0);
 
     return {
       totalUsers: userCount.count,
@@ -415,10 +416,10 @@ export class DatabaseStorage implements IStorage {
       .from(walletTransactions)
       .where(eq(walletTransactions.type, "deposit"))
       .orderBy(desc(walletTransactions.createdAt));
-    
+
     // Get wallet info and user info for each deposit
     const result = await Promise.all(
-      deposits.map(async (deposit) => {
+      deposits.map(async (deposit: WalletTransaction) => {
         const [wallet] = await db.select().from(wallets).where(eq(wallets.id, deposit.walletId));
         if (wallet) {
           const [user] = await db.select().from(users).where(eq(users.id, wallet.userId));
@@ -439,9 +440,9 @@ export class DatabaseStorage implements IStorage {
         eq(walletTransactions.status, "pending")
       ))
       .orderBy(desc(walletTransactions.createdAt));
-    
+
     const result = await Promise.all(
-      deposits.map(async (deposit) => {
+      deposits.map(async (deposit: WalletTransaction) => {
         const [wallet] = await db.select().from(wallets).where(eq(wallets.id, deposit.walletId));
         if (wallet) {
           const [user] = await db.select().from(users).where(eq(users.id, wallet.userId));
@@ -505,4 +506,6 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+import { MemStorage } from "./storage-mem";
+
+export const storage = !process.env.DATABASE_URL ? new MemStorage() : new DatabaseStorage();

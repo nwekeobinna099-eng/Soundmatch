@@ -13,6 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
+import Login from "@/pages/login";
+import Register from "@/pages/register";
 import Dashboard from "@/pages/dashboard";
 import Services from "@/pages/services";
 import Accounts from "@/pages/accounts";
@@ -68,7 +70,7 @@ function AuthenticatedRouter() {
         <Route path="/orders" component={Orders} />
         <Route path="/wallet" component={WalletPage} />
         <Route path="/settings" component={Settings} />
-        
+
         {/* Admin routes */}
         <Route path="/admin">
           <AdminGuard><AdminDashboard /></AdminGuard>
@@ -97,7 +99,7 @@ function AuthenticatedRouter() {
         <Route path="/admin/crypto-addresses">
           <AdminGuard><AdminCryptoAddresses /></AdminGuard>
         </Route>
-        
+
         <Route component={NotFound} />
       </Switch>
     </AuthenticatedLayout>
@@ -119,7 +121,13 @@ function AppRouter() {
   }
 
   if (!user) {
-    return <Landing />;
+    return (
+      <Switch>
+        <Route path="/login" component={Login} />
+        <Route path="/register" component={Register} />
+        <Route component={Login} />
+      </Switch>
+    );
   }
 
   return <AuthenticatedRouter />;

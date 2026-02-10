@@ -34,12 +34,12 @@ const isAdmin = async (req: any, res: Response, next: NextFunction) => {
   if (!req.user?.claims?.sub) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  
+
   const user = await storage.getUser(req.user.claims.sub);
   if (!user?.isAdmin) {
     return res.status(403).json({ message: "Forbidden - Admin access required" });
   }
-  
+
   next();
 };
 
@@ -48,8 +48,12 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   // Setup authentication
-  await setupAuth(app);
-  registerAuthRoutes(app);
+  try {
+    await setupAuth(app);
+    registerAuthRoutes(app);
+  } catch (err) {
+    console.error("Failed to setup auth:", err);
+  }
 
   // Helper to get user ID from request
   const getUserId = (req: any): string => {
@@ -110,14 +114,14 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const parsed = addFundsSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid amount" });
       }
 
       const { amount } = parsed.data;
       const wallet = await storage.getOrCreateWallet(userId);
-      
+
       // Update wallet balance
       const updatedWallet = await storage.updateWalletBalance(
         userId,
@@ -150,7 +154,7 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const parsed = cryptoDepositSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid request data" });
       }
@@ -158,14 +162,14 @@ export async function registerRoutes(
       // Validate that the crypto type exists in our active addresses
       const activeCryptoAddresses = await storage.getActiveCryptoAddresses();
       const validCryptoAddress = activeCryptoAddresses.find(addr => addr.cryptoType === parsed.data.cryptoType);
-      
+
       if (!validCryptoAddress) {
         return res.status(400).json({ message: "Invalid or unsupported cryptocurrency type" });
       }
 
       const { amount } = parsed.data;
       const wallet = await storage.getOrCreateWallet(userId);
-      
+
       // Use the crypto name from the validated address
       const cryptoName = validCryptoAddress.name;
 
@@ -178,9 +182,9 @@ export async function registerRoutes(
         status: "pending",
       });
 
-      res.json({ 
-        success: true, 
-        message: `Crypto deposit of $${amount.toFixed(2)} initiated via ${cryptoName}. Please send the equivalent amount to the wallet address.` 
+      res.json({
+        success: true,
+        message: `Crypto deposit of $${amount.toFixed(2)} initiated via ${cryptoName}. Please send the equivalent amount to the wallet address.`
       });
     } catch (error) {
       console.error("Error creating crypto deposit:", error);
@@ -204,7 +208,7 @@ export async function registerRoutes(
     try {
       const userId = getUserId(req);
       const orders = await storage.getOrders(userId);
-      
+
       // Fetch service details for each order
       const ordersWithService = await Promise.all(
         orders.map(async (order) => {
@@ -306,20 +310,20 @@ export async function registerRoutes(
 
       // First pass: validate ALL orders upfront and calculate total cost
       const validatedOrders: { index: number; serviceId: string; link: string; quantity: number; service: any; price: number }[] = [];
-      
+
       for (let i = 0; i < orderItems.length; i++) {
         const item = orderItems[i];
         const service = await storage.getService(item.serviceId);
-        
+
         if (!service) {
           errors.push({ index: i, error: `Order #${i + 1}: Service not found` });
           continue;
         }
 
         if (item.quantity < service.min || item.quantity > service.max) {
-          errors.push({ 
-            index: i, 
-            error: `Order #${i + 1}: Quantity must be between ${service.min} and ${service.max}` 
+          errors.push({
+            index: i,
+            error: `Order #${i + 1}: Quantity must be between ${service.min} and ${service.max}`
           });
           continue;
         }
@@ -331,17 +335,17 @@ export async function registerRoutes(
 
       // All-or-nothing: reject entire batch if any order is invalid
       if (errors.length > 0) {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: `Validation failed for ${errors.length} order(s). Please fix all errors before submitting.`,
-          errors 
+          errors
         });
       }
 
       // Check wallet balance for total cost
       const wallet = await storage.getOrCreateWallet(userId);
       if (parseFloat(wallet.balance) < totalCost) {
-        return res.status(400).json({ 
-          message: `Insufficient balance. Total cost: $${totalCost.toFixed(2)}, Your balance: $${parseFloat(wallet.balance).toFixed(2)}` 
+        return res.status(400).json({
+          message: `Insufficient balance. Total cost: $${totalCost.toFixed(2)}, Your balance: $${parseFloat(wallet.balance).toFixed(2)}`
         });
       }
 
@@ -380,8 +384,8 @@ export async function registerRoutes(
         }, 2000);
       }
 
-      res.json({ 
-        success: true, 
+      res.json({
+        success: true,
         message: `Successfully created ${validatedOrders.length} orders`,
         totalCost: totalCost.toFixed(2),
         orders: createdOrders
@@ -407,7 +411,7 @@ export async function registerRoutes(
   app.get("/api/accounts", async (req, res) => {
     try {
       const accounts = await storage.getAvailableAccounts();
-      
+
       // Get categories for each account
       const accountsWithCategory = await Promise.all(
         accounts.map(async (account) => {
@@ -514,7 +518,7 @@ export async function registerRoutes(
   });
 
   // ============ Admin Routes ============
-  
+
   // Check if current user is admin
   app.get("/api/admin/check", isAuthenticated, async (req: any, res) => {
     try {
@@ -542,7 +546,7 @@ export async function registerRoutes(
   app.get("/api/admin/users", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const users = await storage.getAllUsers();
-      
+
       // Get wallet info for each user
       const usersWithWallet = await Promise.all(
         users.map(async (user) => {
@@ -550,7 +554,7 @@ export async function registerRoutes(
           return { ...user, wallet };
         })
       );
-      
+
       res.json(usersWithWallet);
     } catch (error) {
       console.error("Error fetching users:", error);
@@ -563,16 +567,16 @@ export async function registerRoutes(
     try {
       const { userId } = req.params;
       const parsed = adminToggleAdminSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid request data", errors: parsed.error.errors });
       }
-      
+
       const updated = await storage.setUserAdmin(userId, parsed.data.isAdmin);
       if (!updated) {
         return res.status(404).json({ message: "User not found" });
       }
-      
+
       res.json(updated);
     } catch (error) {
       console.error("Error updating user admin status:", error);
@@ -585,14 +589,14 @@ export async function registerRoutes(
     try {
       const { userId } = req.params;
       const parsed = adminWalletAdjustSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid request data", errors: parsed.error.errors });
       }
-      
+
       const { amount, type } = parsed.data;
       const wallet = await storage.updateUserWalletBalance(userId, amount.toString(), type);
-      
+
       // Create transaction record
       const userWallet = await storage.getWallet(userId);
       if (userWallet) {
@@ -603,7 +607,7 @@ export async function registerRoutes(
           description: `Admin ${type === "add" ? "credit" : "debit"}`,
         });
       }
-      
+
       res.json(wallet);
     } catch (error) {
       console.error("Error adjusting wallet:", error);
@@ -615,14 +619,14 @@ export async function registerRoutes(
   app.get("/api/admin/orders", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const allOrders = await storage.getAllOrders();
-      
+
       const ordersWithDetails = await Promise.all(
         allOrders.map(async (order) => {
           const service = await storage.getService(order.serviceId);
           return { ...order, service };
         })
       );
-      
+
       res.json(ordersWithDetails);
     } catch (error) {
       console.error("Error fetching all orders:", error);
@@ -635,16 +639,16 @@ export async function registerRoutes(
     try {
       const { orderId } = req.params;
       const parsed = adminOrderStatusSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid status", errors: parsed.error.errors });
       }
-      
+
       const updated = await storage.updateOrderStatus(orderId, parsed.data.status, parsed.data.remains);
       if (!updated) {
         return res.status(404).json({ message: "Order not found" });
       }
-      
+
       res.json(updated);
     } catch (error) {
       console.error("Error updating order:", error);
@@ -656,7 +660,7 @@ export async function registerRoutes(
   app.get("/api/admin/account-orders", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const allOrders = await storage.getAllAccountOrders();
-      
+
       const ordersWithDetails = await Promise.all(
         allOrders.map(async (order) => {
           const account = await storage.getAccount(order.accountId);
@@ -664,7 +668,7 @@ export async function registerRoutes(
           return { ...order, account: account ? { ...account, category } : undefined };
         })
       );
-      
+
       res.json(ordersWithDetails);
     } catch (error) {
       console.error("Error fetching account orders:", error);
@@ -677,16 +681,16 @@ export async function registerRoutes(
     try {
       const { orderId } = req.params;
       const parsed = adminAccountOrderStatusSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid status", errors: parsed.error.errors });
       }
-      
+
       const updated = await storage.updateAccountOrderStatus(orderId, parsed.data.status);
       if (!updated) {
         return res.status(404).json({ message: "Order not found" });
       }
-      
+
       res.json(updated);
     } catch (error) {
       console.error("Error updating account order:", error);
@@ -709,11 +713,11 @@ export async function registerRoutes(
   app.post("/api/admin/services", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const parsed = insertServiceSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid service data", errors: parsed.error.errors });
       }
-      
+
       const service = await storage.createService(parsed.data);
       res.json(service);
     } catch (error) {
@@ -727,17 +731,17 @@ export async function registerRoutes(
     try {
       const { serviceId } = req.params;
       const parsed = updateServiceSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid service data", errors: parsed.error.errors });
       }
-      
+
       const updated = await storage.updateService(serviceId, parsed.data);
-      
+
       if (!updated) {
         return res.status(404).json({ message: "Service not found" });
       }
-      
+
       res.json(updated);
     } catch (error) {
       console.error("Error updating service:", error);
@@ -750,11 +754,11 @@ export async function registerRoutes(
     try {
       const { serviceId } = req.params;
       const deleted = await storage.deleteService(serviceId);
-      
+
       if (!deleted) {
         return res.status(404).json({ message: "Service not found" });
       }
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting service:", error);
@@ -766,14 +770,14 @@ export async function registerRoutes(
   app.get("/api/admin/accounts", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const allAccounts = await storage.getAccounts();
-      
+
       const accountsWithCategory = await Promise.all(
         allAccounts.map(async (account) => {
           const category = await storage.getAccountCategory(account.categoryId);
           return { ...account, category };
         })
       );
-      
+
       res.json(accountsWithCategory);
     } catch (error) {
       console.error("Error fetching accounts:", error);
@@ -785,11 +789,11 @@ export async function registerRoutes(
   app.post("/api/admin/accounts", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const parsed = insertAccountSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid account data", errors: parsed.error.errors });
       }
-      
+
       const account = await storage.createAccount(parsed.data);
       res.json(account);
     } catch (error) {
@@ -803,17 +807,17 @@ export async function registerRoutes(
     try {
       const { accountId } = req.params;
       const parsed = updateAccountSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid account data", errors: parsed.error.errors });
       }
-      
+
       const updated = await storage.updateAccount(accountId, parsed.data);
-      
+
       if (!updated) {
         return res.status(404).json({ message: "Account not found" });
       }
-      
+
       res.json(updated);
     } catch (error) {
       console.error("Error updating account:", error);
@@ -826,11 +830,11 @@ export async function registerRoutes(
     try {
       const { accountId } = req.params;
       const deleted = await storage.deleteAccount(accountId);
-      
+
       if (!deleted) {
         return res.status(404).json({ message: "Account not found" });
       }
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting account:", error);
@@ -853,11 +857,11 @@ export async function registerRoutes(
   app.post("/api/admin/providers", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const parsed = insertProviderSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid provider data", errors: parsed.error.errors });
       }
-      
+
       const provider = await storage.createProvider(parsed.data);
       res.json(provider);
     } catch (error) {
@@ -871,17 +875,17 @@ export async function registerRoutes(
     try {
       const { providerId } = req.params;
       const parsed = updateProviderSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid provider data", errors: parsed.error.errors });
       }
-      
+
       const updated = await storage.updateProvider(providerId, parsed.data);
-      
+
       if (!updated) {
         return res.status(404).json({ message: "Provider not found" });
       }
-      
+
       res.json(updated);
     } catch (error) {
       console.error("Error updating provider:", error);
@@ -894,11 +898,11 @@ export async function registerRoutes(
     try {
       const { providerId } = req.params;
       const deleted = await storage.deleteProvider(providerId);
-      
+
       if (!deleted) {
         return res.status(404).json({ message: "Provider not found" });
       }
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting provider:", error);
@@ -911,11 +915,11 @@ export async function registerRoutes(
     try {
       const { providerId } = req.params;
       const provider = await storage.getProvider(providerId);
-      
+
       if (!provider) {
         return res.status(404).json({ message: "Provider not found" });
       }
-      
+
       // Test the API connection
       try {
         const response = await fetch(provider.apiUrl, {
@@ -923,7 +927,7 @@ export async function registerRoutes(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ key: provider.apiKey, action: "balance" }),
         });
-        
+
         if (response.ok) {
           const data = await response.json();
           res.json({ success: true, balance: data.balance || data.Balance || "Connected" });
@@ -965,7 +969,7 @@ export async function registerRoutes(
     try {
       console.log("Creating crypto address, body:", req.body);
       const parsed = insertCryptoAddressSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         console.log("Validation failed:", parsed.error.errors);
         return res.status(400).json({ message: "Invalid crypto address data", errors: parsed.error.errors });
@@ -985,13 +989,13 @@ export async function registerRoutes(
     try {
       const { addressId } = req.params;
       const parsed = updateCryptoAddressSchema.safeParse(req.body);
-      
+
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid crypto address data", errors: parsed.error.errors });
       }
 
       const updated = await storage.updateCryptoAddress(addressId, parsed.data);
-      
+
       if (!updated) {
         return res.status(404).json({ message: "Crypto address not found" });
       }
@@ -1007,7 +1011,7 @@ export async function registerRoutes(
     try {
       const { addressId } = req.params;
       const deleted = await storage.deleteCryptoAddress(addressId);
-      
+
       if (!deleted) {
         return res.status(404).json({ message: "Crypto address not found" });
       }
@@ -1052,7 +1056,7 @@ export async function registerRoutes(
       // Get the deposit first
       const deposits = await storage.getAllDeposits();
       const deposit = deposits.find(d => d.id === depositId);
-      
+
       if (!deposit) {
         return res.status(404).json({ message: "Deposit not found" });
       }

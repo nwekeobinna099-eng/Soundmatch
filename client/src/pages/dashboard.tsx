@@ -208,7 +208,7 @@ export default function Dashboard() {
                 <ShoppingCart className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
                 <p className="text-sm text-muted-foreground">No orders yet</p>
                 <Link href="/services">
-                  <Button variant="link" size="sm" className="mt-2" data-testid="link-place-first-order">
+                  <Button variant="ghost" size="sm" className="mt-2" data-testid="link-place-first-order">
                     Place your first order
                   </Button>
                 </Link>

@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Zap, Shield, TrendingUp, Clock, Users, Globe } from "lucide-react";
 import { SiInstagram, SiTiktok, SiYoutube, SiX, SiFacebook } from "react-icons/si";
+import { Logo } from "@/components/logo";
 
 const features = [
   {
@@ -60,10 +61,8 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary">
-                <Zap className="h-5 w-5 text-primary-foreground" />
-              </div>
-              <span className="text-xl font-bold" data-testid="text-brand-name">SMMPanel</span>
+              <Logo compact className="h-9 w-9" />
+              <span className="text-xl font-bold" data-testid="text-brand-name">GrowthMedia</span>
             </div>
 
             <div className="hidden md:flex items-center gap-8">
@@ -224,7 +223,7 @@ export default function Landing() {
               Ready to Grow Your Presence?
             </h2>
             <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-              Join thousands of satisfied customers who trust SMMPanel for their social media growth needs.
+              Join thousands of satisfied customers who trust GrowthMedia for their social media growth needs.
             </p>
             <a href="/api/login">
               <Button size="lg" className="glow-primary" data-testid="button-cta-signup">
@@ -240,13 +239,11 @@ export default function Landing() {
       <footer className="py-8 px-4 sm:px-6 lg:px-8 border-t border-border">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
-              <Zap className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <span className="font-semibold">SMMPanel</span>
+            <Logo compact className="h-8 w-8" />
+            <span className="font-semibold">GrowthMedia</span>
           </div>
           <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} SMMPanel. All rights reserved.
+            &copy; {new Date().getFullYear()} GrowthMedia. All rights reserved.
           </p>
         </div>
       </footer>

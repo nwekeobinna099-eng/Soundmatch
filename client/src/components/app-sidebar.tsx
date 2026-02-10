@@ -14,6 +14,7 @@ import {
   CreditCard,
   Plug,
 } from "lucide-react";
+import { Logo } from "@/components/logo";
 import {
   Sidebar,
   SidebarContent,
@@ -130,15 +131,13 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <Link href="/" className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary">
-            <Zap className="h-5 w-5 text-primary-foreground" />
-          </div>
+          <Logo compact className="h-10 w-10" />
           <div className="flex flex-col">
             <span className="text-lg font-bold tracking-tight" data-testid="text-app-name">
-              SMMPanel
+              GrowthMedia
             </span>
             <span className="text-xs text-muted-foreground">
-              Growth Platform
+              Social Media Marketing
             </span>
           </div>
         </Link>
